@@ -1323,7 +1323,10 @@
       return !/^TEL[;:]/i.test(l) || l.slice(l.indexOf(':') + 1).replace(/\D/g, '').length >= 5;
     }).join('\r\n');
     if(who && !/^FN[:;]/m.test(text)) text = text.replace(/^(N[:;].*)$/m, '$1\r\nFN:' + who.replace(/[\r\n]/g, ' '));
-    var done = function(t){ saveBlob(new Blob([t], { type: 'text/vcard;charset=utf-8' }), name + '.vcf'); };
+    var done = function(t){
+      saveBlob(new Blob([t], { type: 'text/vcard;charset=utf-8' }), name + '.vcf');
+      if(typeof window.hsAfterSave === 'function') window.hsAfterSave();
+    };
     if(!photoURL || /^PHOTO[:;]/m.test(text)){ done(text); return; }
     if(btn) btn.disabled = true;
     fetch(WORKER + '/asset?url=' + encodeURIComponent(photoURL))
@@ -1403,7 +1406,7 @@
     var siteKey = meta && meta.content;
     // Typing and uploading need Turnstile and WebCrypto; the app's way works regardless.
     var webOK = !!(siteKey && window.crypto && window.crypto.subtle && window.fetch && window.Promise);
-    var sending = false, sent = false, upload = null, cryptoMod = null;
+    var sending = false, sent = false, everSent = false, upload = null, cryptoMod = null;
     var ts = { loading: null, id: null, pending: null, used: false };
 
     if(firstName) Array.prototype.forEach.call(dlg.querySelectorAll('[data-first]'), function(el){ el.textContent = firstName; });
@@ -1652,6 +1655,7 @@
 
     function showDone(){
       sent = true;
+      everSent = true;
       main.hidden = true;
       done.hidden = false;
       $('reply-done-title').focus();
@@ -1692,6 +1696,20 @@
     // handleshare.me/r/<id> without the app lands here with #reply.
     if(location.hash === '#reply') open();
     window.addEventListener('hashchange', function(){ if(location.hash === '#reply') open(); });
+    // An exchange code (the app's Exchange QR) ends in #x: they just met, so
+    // offer to share back once the card has risen in, not before.
+    if(location.hash === '#x'){
+      try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+      setTimeout(function(){ if(!dlg.open && !everSent) open(); }, 900);
+    }
+    // After Save contact: the moment someone has your details, offer theirs
+    // back. Once per visit, and never after they've already replied.
+    var offeredAfterSave = false;
+    window.hsAfterSave = function(){
+      if(offeredAfterSave || everSent || dlg.open) return;
+      offeredAfterSave = true;
+      setTimeout(function(){ if(!dlg.open) open(); }, 1200);
+    };
   }
 
   // Report this card (the dialog above). Answers "thanks" whatever happens:
