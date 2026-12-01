@@ -18,7 +18,7 @@
   <main id="main">
     <p class="kicker">Handleshare</p>
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: 29 November 2026</p>
+    <p class="updated">Last updated: 30 November 2026</p>
 
     <p>Handleshare is a digital business card app, with as many profiles as you need, that you fill in yourself and share on your own terms. Everything you put in the app stays on your device and, if you use iCloud, in your own private iCloud account, which we can't read. The exceptions are a card link you choose to create, replies people send you through one, and Teams, all described below.</p>
 
@@ -63,18 +63,20 @@
     <p>A logo you add to a theme is stored with the theme on your device and in your private iCloud. It shows on your card, in your email signature, and on card links you create, where it is uploaded with the rest of the card.</p>
 
     <h2 id="teams">Teams</h2>
-    <p>A company can buy Handleshare for its people. The person who runs the team buys a plan, invites people with a link, and sets a template for everyone's work card: company name, colors, logo, links, credentials and a line for the email signature. To make this work, our server (on Cloudflare) keeps:</p>
+    <p>A company can buy Handleshare for its people. The person who runs the team buys a plan, invites people with a link, and sets a template for everyone's work card, in the app or on the web: company name, colors, logo, links, credentials and a line for the email signature. To make this work, our server (on Cloudflare) keeps:</p>
     <ul>
       <li>the team's name, its plan, the number of seats, the invite code and the template;</li>
-      <li>for each member: the name they type when joining, when they joined or left, and the anonymous purchase identifier RevenueCat uses for their install (no email, no Apple ID);</li>
+      <li>for each member: the name they type when joining, when they joined or left, and the anonymous purchase identifier RevenueCat uses for their install (no Apple ID);</li>
+      <li>work details the admin imports for people they invite (see below);</li>
       <li>the addresses of card links made from work cards, so they can be stopped when someone leaves;</li>
       <li>the team's contacts, end-to-end encrypted (see below);</li>
       <li>one-way hashes of the access keys the app uses, never the keys themselves.</li>
     </ul>
     <p>Members get Pro through RevenueCat for as long as they're on the team. The person who runs the team sees members' names and join dates. They never see members' other cards, or anyone collected on those cards.</p>
     <p><strong>Team contacts.</strong> People a member collects on their work card — cards they scan, contacts they add, and replies to their work links — are shared with the team. Each one is encrypted on the member's phone to the team's key before it's uploaded, and only the team admin's devices hold that key. We store only the encrypted copy and can't read it. When a member edits or deletes one, the team's copy follows; a deleted one leaves a record with no content (an id, who collected it, and when). Work contacts stay with the team when a member leaves. People on a member's other cards are never shared.</p>
-    <p><strong>Web admin.</strong> The team admin can see and export the team's contacts, and manage members and invites, at handleshare.me/team. To sign in, they scan a code on the page with their iPhone. That sends the browser the team's key, encrypted to a key the browser made for that sign-in, so contacts are decrypted only in that browser. The key is kept only in that browser tab, and is gone when the tab closes or the admin signs out. A sign-in lasts 12 hours; we keep a one-way hash of its token, the team and the times. Sign-in codes expire after 10 minutes.</p>
+    <p><strong>Web admin.</strong> The team admin can see and export the team's contacts, edit the work card template, and manage members and invites, at handleshare.me/team. To sign in, they scan a code on the page with their iPhone. That sends the browser the team's key, encrypted to a key the browser made for that sign-in, so contacts are decrypted only in that browser. The key is kept only in that browser tab, and is gone when the tab closes or the admin signs out. A sign-in lasts 12 hours; we keep a one-way hash of its token, the team and the times. Sign-in codes expire after 10 minutes.</p>
     <p><strong>Email invites.</strong> If the admin invites people by email, we pass the addresses to Resend, our email provider, to deliver the invitation, and don't store them. We keep only a count of how many invitations a team sent each day, for two days.</p>
+    <p><strong>Imported team members.</strong> In the web admin, the admin can import the people they're inviting from a spreadsheet, so each person's work card is filled in when they join. For each person we store, on our server, what the admin imports: name, work email, job title, phone and pronouns, plus a personal invite link and when it was sent and used. We use these details only to fill in that person's work card. When the admin asks, we email the person their invite through Resend. When the person joins, their job title, phone and pronouns are deleted from our server (they're on their work card now, on their phone); their name and work email are kept while they're on the team, so the admin can see who joined, and deleted when they leave or are removed. The admin can edit or remove someone who hasn't joined yet at any time. An invite that isn't used within 90 days of being added or last sent is deleted with everything stored for it.</p>
     <p>When someone leaves or is removed, their work card is taken off their phone, its links stop working, and Pro from the team ends. The People list on their phone stays on their phone. Team records are kept while the team exists. The person who runs a team can ask us to delete its data at <a href="mailto:support@handleshare.com">support@handleshare.com</a>.</p>
 
     <h2 id="domains">Your own domain (Pro and Teams)</h2>
@@ -115,7 +117,7 @@
       <li>No analytics, usage tracking, crash reporting, or advertising SDKs.</li>
       <li>No advertising identifier, and no tracking across other companies' apps or websites.</li>
       <li>No location data.</li>
-      <li>No card content — names, numbers, photos, attachments, Wi-Fi credentials — is sent to the developer, except what you publish in a card link, and a team's template if you run a team. Replies pass through our server only in encrypted form. Wi-Fi details are never part of a card link. Link previews, link checks and theme color imports never go through us.</li>
+      <li>No card content — names, numbers, photos, attachments, Wi-Fi credentials — is sent to the developer, except what you publish in a card link, a team's template if you run a team, and work details a team admin imports for the people they invite. Replies pass through our server only in encrypted form. Wi-Fi details are never part of a card link. Link previews, link checks and theme color imports never go through us.</li>
     </ul>
 
     <h2 id="website">This website</h2>
