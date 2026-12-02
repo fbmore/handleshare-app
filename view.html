@@ -1570,36 +1570,50 @@
     }
     showFile('Choose a photo or a .vcf file', 'A photo of your business card, or a contact card');
 
+    // Each pick gets a number; a slow one (a big photo still resizing) that
+    // finishes after a newer pick is dropped, so the photo sent is always the
+    // one shown.
+    var pickSeq = 0;
+    var EMPTY_TITLE = 'Choose a photo or a .vcf file', EMPTY_SUB = 'A photo of your business card, or a contact card';
     fileInput.addEventListener('change', function(){
       var file = fileInput.files && fileInput.files[0];
+      var seq = ++pickSeq;
+      var latest = function(){ return seq === pickSeq; };
       upload = null;
       setError('');
-      if(!file) return;
+      // Nothing chosen (a cancelled picker) clears the old choice from view
+      // too: showing a file that Send then says is missing is worse.
+      if(!file){ showFile(EMPTY_TITLE, EMPTY_SUB); return; }
       var isVcf = /\.vcf$/i.test(file.name) || /vcard/i.test(file.type);
       if(isVcf){
         if(file.size > 1024 * 1024){ showFile('Choose a photo or a .vcf file', 'That contact file is too large.'); setError('That contact file is too large.'); return; }
         file.text().then(function(text){
+          if(!latest()) return;
           if(!/BEGIN:VCARD/i.test(text)) throw new Error('not a vcard');
           upload = { vcard: text };
           showFile(clean(file.name, 60) || 'contact.vcf', 'Contact card · ' + bytes(file.size));
         }).catch(function(){
+          if(!latest()) return;
           showFile('Choose a photo or a .vcf file', 'That file isn’t a contact card.');
           setError('That file isn’t a contact card. Choose a .vcf file or a photo.');
         });
         return;
       }
       if(!/^image\//.test(file.type) && !/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name)){
+        showFile(EMPTY_TITLE, EMPTY_SUB);
         setError('Choose a photo of your business card or a .vcf file.');
         return;
       }
       showFile('Preparing photo…', clean(file.name, 60));
       downscale(file).then(function(blob){
         return blobBase64(blob).then(function(data){
+          if(!latest()) return;
           upload = { data: data };
           showFile('Business card photo', 'JPEG · ' + bytes(blob.size), blob);
         });
       }).catch(function(e){
-        showFile('Choose a photo or a .vcf file', 'A photo of your business card, or a contact card');
+        if(!latest()) return;
+        showFile(EMPTY_TITLE, EMPTY_SUB);
         setError(e && e.message === 'too large'
           ? 'That photo is too large to send. Try another one.'
           : 'Couldn’t read that photo. Try a JPEG or PNG.');
@@ -1718,7 +1732,40 @@
       });
     });
 
+    // ---- Draft --------------------------------------------------------------
+    // iOS Safari reloads a tab it put away while the visitor was in another
+    // app (copying a number from Contacts, say), and a reload wiped what they
+    // had typed. The typed fields are kept in this tab's sessionStorage until
+    // they're sent: never sent anywhere, gone when the tab closes. A chosen
+    // photo isn't kept; it's quick to choose again.
+    var DRAFT_KEY = 'hs-reply-draft:' + recordName;
+    var DRAFT_FIELDS = ['r-name', 'r-email', 'r-phone', 'r-company', 'r-title', 'r-note', 'r-uname', 'r-unote'];
+    function saveDraft(){
+      if(sent) return;
+      var d = { tab: current }, any = false;
+      DRAFT_FIELDS.forEach(function(id){ var v = $(id).value; if(v){ d[id] = v; any = true; } });
+      try {
+        if(any) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+        else sessionStorage.removeItem(DRAFT_KEY);
+      } catch(e){}
+    }
+    function clearDraft(){ try { sessionStorage.removeItem(DRAFT_KEY); } catch(e){} }
+    function restoreDraft(){
+      var d = null;
+      try { d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch(e){}
+      if(!d || typeof d !== 'object') return false;
+      var any = false;
+      DRAFT_FIELDS.forEach(function(id){
+        if(typeof d[id] === 'string' && d[id]){ $(id).value = d[id].slice(0, $(id).maxLength > 0 ? $(id).maxLength : 1000); any = true; }
+      });
+      if(any && webOK && (d.tab === 0 || d.tab === 1)) select(d.tab);
+      return any;
+    }
+    form.addEventListener('input', saveDraft);
+    tabs.forEach(function(t){ t.addEventListener('click', saveDraft); });
+
     function showDone(){
+      clearDraft();
       sent = true;
       everSent = true;
       main.hidden = true;
@@ -1727,8 +1774,10 @@
     }
     function resetAll(){
       form.reset();
+      clearDraft();
       upload = null;
-      showFile('Choose a photo or a .vcf file', 'A photo of your business card, or a contact card');
+      pickSeq++;
+      showFile(EMPTY_TITLE, EMPTY_SUB);
       sent = false;
       main.hidden = false;
       done.hidden = true;
@@ -1747,7 +1796,9 @@
       (webOK ? tabs[current] : $('reply-close')).focus();
     }
     openBtn.addEventListener('click', open);
-    $('reply-close').addEventListener('click', function(){ dlg.close(); });
+    // Not mid-send (Esc and the backdrop already wait): closing then hid
+    // whether the reply went through.
+    $('reply-close').addEventListener('click', function(){ if(!sending) dlg.close(); });
     $('reply-done-close').addEventListener('click', function(){ dlg.close(); });
     // Tap outside the sheet to dismiss it (the dialog itself is only the backdrop there).
     dlg.addEventListener('click', function(ev){ if(ev.target === dlg && !sending) dlg.close(); });
@@ -1758,8 +1809,10 @@
       if(location.hash === '#reply'){ try { history.replaceState(null, '', location.pathname + location.search); } catch(e){} }
       openBtn.focus();
     });
+    // A draft brought back after a reload reopens the sheet where they were.
+    var hadDraft = restoreDraft();
     // handleshare.me/r/<id> without the app lands here with #reply.
-    if(location.hash === '#reply') open();
+    if(location.hash === '#reply' || hadDraft) open();
     window.addEventListener('hashchange', function(){ if(location.hash === '#reply') open(); });
     // An exchange code (the app's Exchange QR) ends in #x: they just met, so
     // offer to share back once the card has risen in, not before.
