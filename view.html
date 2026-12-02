@@ -674,19 +674,30 @@
         state('<strong>Something went wrong showing this card.</strong>Try reloading the page.');
       }
     }).catch(function(){
-      state('<strong>Couldn’t load this card.</strong>Check your connection and reload the page.');
+      // A dropped connection is not a dead end: a button tries again, and so
+      // does coming back online.
+      state('<strong>Couldn’t load this card.</strong>Check your connection, then try again.' +
+        '<p style="margin:18px 0 0"><button class="btn" type="button" id="retry">Try again</button></p>');
+      var again = function(){
+        window.removeEventListener('online', again);
+        state('Loading…');
+        lookup();
+      };
+      document.getElementById('retry').addEventListener('click', again);
+      window.addEventListener('online', again);
     });
   }
 
   function render(rec){
     var f = rec.fields || {};
+    // The worker answers 410 for an expired link, so a card that arrives is
+    // live. No second check against this device's clock: one set ahead would
+    // hide a card that is still available.
     var expiresAt = f.expiresAt ? new Date(f.expiresAt.value) : null;
-    if(expiresAt && expiresAt < new Date()){
-      state('<strong>This link has expired.</strong>The files are no longer stored.');
-      return;
-    }
 
     var who = clean(f.senderName && f.senderName.value, 60);
+    // Untrimmed, for the saved contact: Contacts should get the whole name.
+    var fullName = clean(f.senderName && f.senderName.value, 200);
     var role = clean(f.senderRole && f.senderRole.value, 90);
     var note = clean(f.message && f.message.value, 600);
     var about = aboutOf(f);
@@ -816,7 +827,7 @@
 
     var addcontact = document.getElementById('addcontact');
     if(addcontact) addcontact.addEventListener('click', function(){
-      saveContact(who, vcard, photo, addcontact);
+      saveContact(fullName, vcard, photo, addcontact);
     });
 
     content.addEventListener('click', function(ev){
@@ -831,11 +842,22 @@
     if(all) all.addEventListener('click', function(){
       all.disabled = true;
       var label = all.textContent;
-      var n = 0;
+      var n = 0, failed = 0;
       (function next(){
-        if(n >= files.length){ all.disabled = false; all.textContent = label; return; }
-        all.textContent = 'Downloading ' + (n + 1) + ' of ' + files.length + '…';
-        download(files[n++]).then(next, next);
+        if(n >= files.length){
+          all.disabled = false;
+          // Never finish as if all went well: say how many didn't arrive. Their
+          // own buttons now read "Open file".
+          if(failed){
+            all.textContent = failed === 1 ? '1 file didn’t download' : failed + ' files didn’t download';
+            setTimeout(function(){ all.textContent = label; }, 6000);
+          } else all.textContent = label;
+          return;
+        }
+        var i = n++;
+        all.textContent = 'Downloading ' + (i + 1) + ' of ' + files.length + '…';
+        download(files[i], content.querySelector('button[data-i="' + i + '"]'))
+          .then(function(ok){ if(!ok) failed++; next(); }, function(){ failed++; next(); });
       })();
     });
 
@@ -847,20 +869,44 @@
 
   // iCloud's asset CDN sends no CORS header, so a cross-origin fetch needs the
   // worker relay. A direct navigation is the fallback when even that fails.
+  // Resolves true when the file was saved or opened, false when it wasn't.
   function download(file, btn){
+    // After a failed attempt the button opens the file straight from iCloud.
+    // This tap is a fresh gesture, so no pop-up blocker stops it.
+    if(btn && btn.dataset.direct){
+      window.open(file.url, '_blank', 'noopener');
+      return Promise.resolve(true);
+    }
     var original = btn && btn.textContent;
     if(btn){ btn.disabled = true; btn.textContent = 'Downloading…'; }
-    return fetchBlob(file)
-      .then(function(blob){ saveBlob(blob, file.name); })
-      .catch(function(){ window.open(file.url, '_blank', 'noopener'); })
-      .then(function(){ if(btn){ btn.disabled = false; btn.textContent = original; } });
+    return fetchBlob(file, file.type === 'pdf')
+      .then(function(blob){ saveBlob(blob, file.name); return true; })
+      .catch(function(){
+        // Opened after a network wait, a new window is usually blocked as a
+        // pop-up. Without 'noopener' window.open says whether it opened, so a
+        // blocked one is reported instead of looking like a download.
+        var w = null;
+        try { w = window.open(file.url, '_blank'); } catch(e){}
+        if(w){ try { w.opener = null; } catch(e){} return true; }
+        return false;
+      })
+      .then(function(ok){
+        if(btn){
+          btn.disabled = false;
+          if(ok) btn.textContent = original;
+          else { btn.textContent = 'Open file'; btn.dataset.direct = '1'; }
+        }
+        return ok;
+      });
   }
 
-  function fetchBlob(file){
+  // `keep` holds the blob for reuse: PDFs only (preview, viewer, download).
+  // Keeping every video of "Download all" in memory can crash iOS Safari.
+  function fetchBlob(file, keep){
     if(file.blob) return Promise.resolve(file.blob);
     return fetch(WORKER + '/asset?url=' + encodeURIComponent(file.url))
       .then(function(r){ if(!r.ok) throw new Error('relay ' + r.status); return r.blob(); })
-      .then(function(blob){ file.blob = blob; return blob; });
+      .then(function(blob){ if(keep) file.blob = blob; return blob; });
   }
 
   // First-page previews for PDFs. pdf.js loads only if the card has a PDF,
@@ -1023,6 +1069,9 @@
     V.el.setAttribute('aria-label', file.name);
     V.el.querySelector('.lb-count').textContent = n > 1 ? (i + 1) + ' / ' + n : '';
     V.el.querySelector('.lb-title').textContent = file.name;
+    var dl = V.el.querySelector('[data-lb="dl"]');
+    delete dl.dataset.direct;
+    dl.textContent = 'Download';
     var stage = V.el.querySelector('.lb-stage');
     var nav = n > 1
       ? '<button class="lb-nav prev" type="button" data-lb="prev" aria-label="Previous file">' + SVG.prev + '</button>' +
@@ -1047,7 +1096,7 @@
   // Every page, fit to width (max 900), rendered as it nears the viewport.
   function renderDoc(file, doc, tok, stage, nav){
     var pdf = null;
-    Promise.all([loadPdfjs(), fetchBlob(file).then(function(b){ return b.arrayBuffer(); })])
+    Promise.all([loadPdfjs(), fetchBlob(file, true).then(function(b){ return b.arrayBuffer(); })])
       .then(function(r){ return r[0].getDocument({ data: new Uint8Array(r[1]), isEvalSupported: false }).promise; })
       .then(function(d){
         if(tok !== V.token){ d.destroy(); return; }
@@ -1113,7 +1162,7 @@
   function renderFirstPage(thumb, files){
     var file = files[parseInt(thumb.dataset.pdf, 10)];
     var doc = null;
-    Promise.all([loadPdfjs(), fetchBlob(file).then(function(b){ return b.arrayBuffer(); })])
+    Promise.all([loadPdfjs(), fetchBlob(file, true).then(function(b){ return b.arrayBuffer(); })])
       .then(function(r){
         return r[0].getDocument({ data: new Uint8Array(r[1]), isEvalSupported: false }).promise;
       })
@@ -1329,7 +1378,9 @@
   // embedded, never one behind a URL, so fetch it and inline it here. Adds
   // FN too: Android and Outlook refuse a card without it.
   function saveContact(who, vcard, photoURL, btn){
-    var name = (who ? who.replace(/[^\w\- ]+/g, '').trim() : '') || 'contact';
+    // Only characters no file system accepts are removed, so "José" and
+    // "王芳" keep their names (\w is ASCII-only and used to strip them).
+    var name = (who ? who.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').replace(/\s+/g, ' ').trim() : '') || 'contact';
     var text = vcard.replace(/\r?\n/g, '\r\n');
     // Older app builds wrote "TEL;CELL:+1" for a phone that was switched off.
     // Drop phone lines with no real number so Contacts doesn't save "+1".
