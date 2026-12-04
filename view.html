@@ -57,7 +57,17 @@
      Reduce Motion. */
   .bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--canvas)}
   .bg i{position:absolute;border-radius:50%;will-change:transform;
-    animation:var(--drift) var(--dur) cubic-bezier(.45,0,.55,1) infinite alternate}
+    animation:var(--drift) var(--dur) cubic-bezier(.45,0,.55,1) infinite alternate;
+    animation-duration:calc(var(--dur) / var(--speed, 1))}
+  /* The sender's background choice (theme token "bg=<style>@<speed>"):
+     still, a flat colour, or a shader (bg-shader.js) drawn over the circles,
+     which stay underneath as the fallback until its first frame is up. */
+  .bg.still i{animation-play-state:paused}
+  .bg.plain i{display:none}
+  .bg canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
+    transition-property:opacity;transition-duration:600ms;transition-timing-function:ease-out}
+  .bg canvas.on{opacity:1}
+  .bg:has(canvas.on) i{animation-play-state:paused}
   .bg i:nth-child(1){width:120vmax;height:120vmax;left:-60vmax;top:-60vmax;--drift:drift-a;--dur:19s;
     background:radial-gradient(closest-side,rgba(var(--p-rgb),.7),rgba(var(--p-rgb),0))}
   .bg i:nth-child(2){width:140vmax;height:140vmax;right:-70vmax;bottom:-70vmax;--drift:drift-b;--dur:23s;
@@ -548,10 +558,11 @@
     var HEX = /^#[0-9a-f]{6}$/i;
     var tokens = String(style || '').trim().split(/\s+/);
     var keep = tokens.indexOf('keep') >= 0;
+    var bgToken = tokens.filter(function(t){ return /^bg=/.test(t); })[0] || '';
     var p = tokens[0], s = HEX.test(tokens[1] || '') ? tokens[1] : secondary;
     var a = HEX.test(tokens[2] || '') ? tokens[2] : null;
     var bg = HEX.test(tokens[3] || '') ? tokens[3] : null;
-    if(!HEX.test(p || '') || !HEX.test(s || '')) return { keep: keep };
+    if(!HEX.test(p || '') || !HEX.test(s || '')) return { keep: keep, bg: bgToken, colors: null };
     function rgb(h){ return [1,3,5].map(function(i){ return parseInt(h.substr(i, 2), 16); }); }
     function lum(c){
       var l = c.map(function(v){ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
@@ -597,7 +608,7 @@
     root.setProperty('--g1', css(glowing(P)));
     root.setProperty('--g2', css(glowing(S)));
     root.setProperty('--g3', css(glowing(A)));
-    return { keep: keep };
+    return { keep: keep, bg: bgToken, colors: { primary: P, secondary: S, accent: A, background: canvas } };
   }
 
   function clean(v, max){
@@ -825,6 +836,7 @@
 
     previewPDFs(files);
     if(canReply) setupReply(replyKeys, firstName);
+    background(look);
 
     var addcontact = document.getElementById('addcontact');
     if(addcontact) addcontact.addEventListener('click', function(){
@@ -866,6 +878,31 @@
     if(!isPreview){
       try { fetch(WORKER + '/hit/' + encodeURIComponent(recordName)); } catch(err) {}
     }
+  }
+
+  // The sender's background: the CSS circles (default) at their speed or
+  // still, a flat colour, or a shader. Reduce Motion always gets a still one.
+  var bgCtl = null;
+  var DEFAULT_COLORS = { primary: [113, 0, 186], secondary: [194, 31, 212], accent: [243, 198, 255], background: DEFAULT_CANVAS };
+  function background(look){
+    var m = /^bg=([a-z]+)(?:@([0-9.]+))?$/.exec(look.bg || '');
+    if(!m) return;
+    var speed = m[2] != null ? Math.max(0, Math.min(2, parseFloat(m[2]) || 0)) : 1;
+    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var still = calm || speed === 0;
+    var box = document.querySelector('.bg');
+    if(still) box.classList.add('still');
+    else box.style.setProperty('--speed', String(Math.max(speed, 0.25)));
+    if(m[1] === 'plain'){ box.classList.add('plain'); return; }
+    if(m[1] === 'drift') return;
+    var canvas = document.createElement('canvas');
+    box.appendChild(canvas);
+    import('/bg-shader.js').then(function(mod){
+      bgCtl = mod.startBackground(canvas, { style: m[1], speed: Math.max(speed, 0.25), still: still,
+        colors: look.colors || DEFAULT_COLORS });
+      if(!bgCtl) canvas.remove();
+      else if(document.documentElement.classList.contains('viewing')) bgCtl.pause(true);
+    }).catch(function(){ canvas.remove(); });
   }
 
   // iCloud's asset CDN sends no CORS header, so a cross-origin fetch needs the
@@ -1039,6 +1076,7 @@
     // The drifting backdrop and the blurred glass over it are hidden behind
     // the viewer; stop repainting them.
     document.documentElement.classList.add('viewing');
+    if(bgCtl) bgCtl.pause(true);
     // A fixed body is the only scroll lock iOS Safari honours.
     document.body.style.position = 'fixed';
     document.body.style.top = (-V.scrollY) + 'px';
@@ -1065,6 +1103,7 @@
     document.body.style.width = '';
     window.scrollTo(0, V.scrollY);
     document.documentElement.classList.remove('viewing');
+    if(bgCtl) bgCtl.pause(false);
     var wrap = document.querySelector('.wrap');
     if(wrap){ if('inert' in wrap) wrap.inert = false; else wrap.removeAttribute('aria-hidden'); }
     if(V.pushed){ V.pushed = false; try { history.back(); } catch(e){} }
