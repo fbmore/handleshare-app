@@ -268,6 +268,7 @@
     display:flex;flex-direction:column;overscroll-behavior:contain;
     opacity:0;transition-property:opacity;transition-duration:180ms;transition-timing-function:ease-out}
   .lb[hidden]{display:none}
+  .viewing .bg i{animation-play-state:paused}
   .lb.open{opacity:1}
   .lb-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;
     background:linear-gradient(rgba(var(--shade),.9),rgba(var(--shade),0))}
@@ -877,6 +878,17 @@
       window.open(file.url, '_blank', 'noopener');
       return Promise.resolve(true);
     }
+    // A big file (a long video) isn't pulled into this tab's memory: on an
+    // iPhone that can crash the page. It opens straight from iCloud instead,
+    // still inside the tap, so no pop-up blocker stops it.
+    if(file.size > IN_MEMORY_MAX){
+      var big = null;
+      try { big = window.open(file.url, '_blank'); } catch(e){}
+      if(big){ try { big.opener = null; } catch(e){} return Promise.resolve(true); }
+      // Blocked (Download all, after an earlier file): its button opens it.
+      if(btn){ btn.textContent = 'Open file'; btn.dataset.direct = '1'; }
+      return Promise.resolve(false);
+    }
     var original = btn && btn.textContent;
     if(btn){ btn.disabled = true; btn.textContent = 'Downloading…'; }
     return fetchBlob(file, file.type === 'pdf')
@@ -902,11 +914,21 @@
 
   // `keep` holds the blob for reuse: PDFs only (preview, viewer, download).
   // Keeping every video of "Download all" in memory can crash iOS Safari.
+  // A PDF's preview, viewer and download share one fetch, and only PDFs up
+  // to KEEP_MAX_BYTES stay in memory afterwards.
+  var IN_MEMORY_MAX = 150 * 1024 * 1024;
+  var KEEP_MAX_BYTES = 25 * 1024 * 1024;
   function fetchBlob(file, keep){
     if(file.blob) return Promise.resolve(file.blob);
-    return fetch(WORKER + '/asset?url=' + encodeURIComponent(file.url))
+    if(file.loading) return file.loading;
+    var p = fetch(WORKER + '/asset?url=' + encodeURIComponent(file.url))
       .then(function(r){ if(!r.ok) throw new Error('relay ' + r.status); return r.blob(); })
-      .then(function(blob){ if(keep) file.blob = blob; return blob; });
+      .then(function(blob){ if(keep && blob.size <= KEEP_MAX_BYTES) file.blob = blob; return blob; });
+    if(keep){
+      file.loading = p;
+      p.then(function(){ file.loading = null; }, function(){ file.loading = null; });
+    }
+    return p;
   }
 
   // First-page previews for PDFs. pdf.js loads only if the card has a PDF,
@@ -1013,7 +1035,10 @@
     var cur = list.indexOf(files[index]);
     if(cur < 0) return;
     var el = (V && V.el) || buildViewer();
-    V = { el: el, files: files, list: list, cur: cur, trigger: trigger, scrollY: window.scrollY, token: 0, pushed: false, observer: null };
+    V = { el: el, files: files, list: list, cur: cur, trigger: trigger, scrollY: window.scrollY, token: 0, pushed: false, observer: null, pdf: null };
+    // The drifting backdrop and the blurred glass over it are hidden behind
+    // the viewer; stop repainting them.
+    document.documentElement.classList.add('viewing');
     // A fixed body is the only scroll lock iOS Safari honours.
     document.body.style.position = 'fixed';
     document.body.style.top = (-V.scrollY) + 'px';
@@ -1039,6 +1064,7 @@
     document.body.style.top = '';
     document.body.style.width = '';
     window.scrollTo(0, V.scrollY);
+    document.documentElement.classList.remove('viewing');
     var wrap = document.querySelector('.wrap');
     if(wrap){ if('inert' in wrap) wrap.inert = false; else wrap.removeAttribute('aria-hidden'); }
     if(V.pushed){ V.pushed = false; try { history.back(); } catch(e){} }
@@ -1053,6 +1079,9 @@
     var v = stage.querySelector('video');
     if(v){ try { v.pause(); v.removeAttribute('src'); v.load(); } catch(e){} }
     if(V.observer){ V.observer.disconnect(); V.observer = null; }
+    // pdf.js keeps a document in its worker until it's destroyed: without
+    // this, every PDF opened in one visit stayed in memory.
+    if(V.pdf){ try { V.pdf.destroy(); } catch(e){} V.pdf = null; }
     V.token++;
     stage.innerHTML = '';
   }
@@ -1101,6 +1130,7 @@
       .then(function(d){
         if(tok !== V.token){ d.destroy(); return; }
         pdf = d;
+        V.pdf = d;
         doc.innerHTML = '';
         var width = Math.min(doc.clientWidth - 24, 900);
         var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1119,20 +1149,30 @@
           if(c._drawn) return;
           c._drawn = true;
           d.getPage(parseInt(c.dataset.page, 10)).then(function(page){
-            if(tok !== V.token) return;
+            if(tok !== V.token || !c._drawn) return;
             var base = page.getViewport({ scale: 1 });
             var vp = page.getViewport({ scale: (width / base.width) * dpr });
             c.width = Math.round(vp.width);
             c.height = Math.round(vp.height);
             c.style.height = Math.round(width * base.height / base.width) + 'px';
-            return page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            c._task = page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+            return c._task.promise;
           }).catch(function(){});
+        };
+        // Each drawn page holds ~17 MB of pixels. A long PDF kept them all and
+        // crashed iPhone Safari, so pages well off screen give theirs back and
+        // are drawn again when they return. The height stays: nothing jumps.
+        var release = function(c){
+          if(!c._drawn) return;
+          c._drawn = false;
+          if(c._task){ try { c._task.cancel(); } catch(e){} c._task = null; }
+          c.width = 0; c.height = 0;
         };
         draw(pages[0]);
         if('IntersectionObserver' in window){
           V.observer = new IntersectionObserver(function(entries){
-            entries.forEach(function(e){ if(e.isIntersecting){ V.observer && V.observer.unobserve(e.target); draw(e.target); } });
-          }, { root: doc, rootMargin: '800px 0px' });
+            entries.forEach(function(e){ if(e.isIntersecting) draw(e.target); else release(e.target); });
+          }, { root: doc, rootMargin: '1600px 0px' });
           pages.forEach(function(c){ V.observer.observe(c); });
         } else {
           pages.slice(0, 12).forEach(draw);
