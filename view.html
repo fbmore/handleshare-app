@@ -57,7 +57,17 @@
      Reduce Motion. */
   .bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--canvas)}
   .bg i{position:absolute;border-radius:50%;will-change:transform;
-    animation:var(--drift) var(--dur) cubic-bezier(.45,0,.55,1) infinite alternate}
+    animation:var(--drift) var(--dur) cubic-bezier(.45,0,.55,1) infinite alternate;
+    animation-duration:calc(var(--dur) / var(--speed, 1))}
+  /* The sender's background choice (theme token "bg=<style>@<speed>"):
+     still, a flat colour, or a shader (bg-shader.js) drawn over the circles,
+     which stay underneath as the fallback until its first frame is up. */
+  .bg.still i{animation-play-state:paused}
+  .bg.plain i{display:none}
+  .bg canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;
+    transition-property:opacity;transition-duration:600ms;transition-timing-function:ease-out}
+  .bg canvas.on{opacity:1}
+  .bg:has(canvas.on) i{animation-play-state:paused}
   .bg i:nth-child(1){width:120vmax;height:120vmax;left:-60vmax;top:-60vmax;--drift:drift-a;--dur:19s;
     background:radial-gradient(closest-side,rgba(var(--p-rgb),.7),rgba(var(--p-rgb),0))}
   .bg i:nth-child(2){width:140vmax;height:140vmax;right:-70vmax;bottom:-70vmax;--drift:drift-b;--dur:23s;
@@ -93,7 +103,13 @@
   :focus-visible{outline:2px solid var(--glow);outline-offset:3px;border-radius:8px}
   .wrap{max-width:880px;margin:0 auto;padding:28px 20px 96px}
 
-  nav{font-size:15px;margin-bottom:28px}
+  /* Three columns: the sender's company logo, the Handleshare mark centred,
+     and an empty column that keeps the mark centred. */
+  nav{font-size:15px;margin-bottom:28px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:44px}
+  .nav-brand{justify-self:start;display:flex;align-items:center;min-width:0}
+  .nav-brand img{display:block;width:auto;height:auto;max-height:32px;max-width:min(150px, 34vw);border-radius:0;outline:none;
+    object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+  nav a.hs-mark{justify-content:center;min-width:44px}
   nav a{color:var(--muted2);text-decoration:none;display:inline-flex;align-items:center;gap:9px;
     min-height:44px;border-radius:12px;
     transition-property:color;transition-duration:140ms;transition-timing-function:var(--ease)}
@@ -262,6 +278,7 @@
     display:flex;flex-direction:column;overscroll-behavior:contain;
     opacity:0;transition-property:opacity;transition-duration:180ms;transition-timing-function:ease-out}
   .lb[hidden]{display:none}
+  .viewing .bg i{animation-play-state:paused}
   .lb.open{opacity:1}
   .lb-top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;
     background:linear-gradient(rgba(var(--shade),.9),rgba(var(--shade),0))}
@@ -292,12 +309,95 @@
   .lb-nav[hidden]{display:none}
   .lb-doc ~ .lb-nav{top:auto;bottom:calc(20px + env(safe-area-inset-bottom));translate:none}
 
+
+  /* "Share your details with …": a row in the links' glass, under the card. */
+  .reply-cta{margin:0 0 24px}
+  .reply-cta .cc-row{appearance:none;border:0;background:none;width:100%;font:inherit;text-align:left;cursor:pointer}
+  .reply-cta .cc-ic{color:var(--glow)}
+  .reply-cta .ln-txt span{font-weight:600}
+
+  /* The reply sheet: centred on wide screens, a bottom sheet on phones.
+     Opaque, tinted by the card's own background. */
+  dialog.sheet{border:0;padding:0;margin:auto;width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 48px);
+    border-radius:28px;color:var(--ink);overflow:hidden;
+    background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)),var(--canvas);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),var(--lift)}
+  dialog.sheet::backdrop{background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  dialog.sheet[open]{animation:sheet-in 220ms var(--ease)}
+  html:has(dialog.sheet[open]){overflow:hidden}
+  .sheet-in{max-height:inherit;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    padding:18px 20px calc(20px + env(safe-area-inset-bottom))}
+  .sheet-head{display:flex;align-items:flex-start;gap:12px;margin:0 0 14px}
+  .sheet-head h2{flex:1;font-size:20px;line-height:1.25;margin:10px 0 0;text-wrap:balance}
+  .sheet .lb-btn.icon{flex:none;margin-right:-6px}
+  @media (max-width:599px){
+    dialog.sheet{margin:auto 0 0;width:100%;max-width:100%;max-height:92dvh;border-radius:28px 28px 0 0}
+    dialog.sheet[open]{animation:sheet-up 260ms var(--ease)}
+  }
+  @keyframes sheet-up{from{translate:0 24px;opacity:0}to{translate:0 0;opacity:1}}
+  /* Segmented control. Outer 14 = inner 11 + 3 padding. */
+  .seg{display:flex;gap:2px;padding:3px;border-radius:14px;background:rgba(var(--shade),.45);margin:0 0 18px}
+  .seg [role=tab]{flex:1;appearance:none;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--muted2);
+    min-height:44px;padding:4px 8px;border-radius:11px;cursor:pointer;line-height:1.2;text-wrap:balance;
+    transition-property:background-color,color;transition-duration:140ms;transition-timing-function:var(--ease)}
+  .seg [role=tab]:hover{color:var(--ink)}
+  .seg [role=tab]:focus-visible{border-radius:11px;outline-offset:1px}
+  .seg [role=tab][aria-selected=true]{background:rgba(255,255,255,.14);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+  .seg [role=tab][hidden]{display:none}
+  .seg[hidden]{display:none}
+  .field{display:grid;gap:6px;margin:0 0 12px}
+  .field label,.field .lbl{font-size:13px;font-weight:600;color:var(--muted2)}
+  .field label .opt{font-weight:400;color:var(--muted)}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  @media (max-width:419px){.pair{grid-template-columns:1fr}}
+  /* 16px text: iOS Safari zooms into anything smaller on focus. */
+  .field input,.field textarea{appearance:none;width:100%;font:inherit;font-size:16px;color:var(--ink);
+    min-height:46px;padding:10px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.08);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);
+    transition-property:box-shadow,background-color;transition-duration:140ms;transition-timing-function:var(--ease)}
+  .field textarea{min-height:84px;resize:vertical;line-height:1.45}
+  .field input::placeholder,.field textarea::placeholder{color:var(--muted)}
+  .field input:focus,.field textarea:focus{outline:none;background:rgba(255,255,255,.11);box-shadow:inset 0 0 0 2px var(--glow)}
+  .field [aria-invalid=true]{box-shadow:inset 0 0 0 2px #ff8a8a}
+  .hint{margin:-4px 0 12px;font-size:13px;color:var(--muted);text-wrap:pretty}
+  /* Upload: the whole drop area is the file input's label. */
+  .drop{display:flex;align-items:center;gap:14px;min-height:76px;padding:12px 14px;border-radius:16px;cursor:pointer;
+    background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);
+    transition-property:background-color;transition-duration:140ms;transition-timing-function:var(--ease)}
+  .drop:hover{background:rgba(255,255,255,.1)}
+  .drop:focus-within{box-shadow:inset 0 0 0 2px var(--glow)}
+  .drop input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .drop .thumb-s{flex:none;width:52px;height:52px;border-radius:10px;overflow:hidden;background:var(--surface2);
+    display:flex;align-items:center;justify-content:center;color:var(--glow);outline:1px solid var(--outline);outline-offset:-1px}
+  .drop .thumb-s img{width:100%;height:100%;object-fit:cover;display:block}
+  .drop .thumb-s svg{width:22px;height:22px}
+  .drop .ln-txt small{font-size:13px}
+  .consent{margin:4px 0 14px;font-size:13px;line-height:1.5;color:var(--muted2);text-wrap:pretty}
+  .consent a{color:var(--ink)}
+  .ts{display:flex;justify-content:center}
+  .ts:empty{display:none}
+  .ts:not(:empty){margin:0 0 12px}
+  .err{margin:0 0 12px;padding:10px 12px;border-radius:12px;font-size:14px;color:#ffd6d6;background:rgba(255,90,90,.14);text-wrap:pretty}
+  .err:empty{display:none}
+  .sheet .send{width:100%;justify-content:center;min-height:50px;border-radius:16px}
+  .app-pane p{margin:0 0 16px;color:var(--muted2);font-size:15px;text-wrap:pretty}
+  .app-pane .btn{width:100%;justify-content:center;min-height:50px;border-radius:16px}
+  .app-pane .small{margin:12px 0 0;font-size:13px;color:var(--muted)}
+  .done{text-align:center;padding:12px 0 4px}
+  .done .tick{width:56px;height:56px;margin:0 auto 14px;border-radius:28px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(150deg,var(--violet),var(--magenta));color:var(--on-accent)}
+  .done .tick svg{width:26px;height:26px}
+  .done h2{font-size:20px;margin:0 0 6px;text-wrap:balance}
+  .done p{margin:0 0 20px;color:var(--muted2);text-wrap:pretty}
+  .done .btn{min-width:140px;justify-content:center}
+
   @media (prefers-reduced-motion:reduce){
     *{transition-duration:0ms !important}
     .btn:active{scale:1}
     .bg i{animation:none}
     .rise{animation:none}
     .glow.flash{animation:glow-fade 2.2s ease-out .25s both}
+    dialog.sheet[open]{animation:none}
   }
 </style>
 </head>
@@ -305,7 +405,9 @@
 <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="wrap">
   <nav>
-    <a href="https://handleshare.com/"><span class="logo-lottie" aria-hidden="true"><img src="/logo.png" alt=""></span>Handleshare</a>
+    <span class="nav-brand" id="nav-brand"></span>
+    <a class="hs-mark" href="https://handleshare.com/" aria-label="Handleshare"><span class="logo-lottie" aria-hidden="true"><img src="/logo.png" alt=""></span></a>
+    <span aria-hidden="true"></span>
   </nav>
 
   <main id="content">
@@ -339,6 +441,76 @@
     </div>
     <p class="small">To tell us more, email <a href="mailto:support@handleshare.com?subject=Report%20a%20shared%20Handleshare%20card">support@handleshare.com</a>.</p>
   </form>
+</dialog>
+
+<!-- Share your details back. Encrypted in this browser (reply-crypto.js) to
+     the card's reply keys; the worker only ever sees ciphertext. -->
+<dialog class="sheet" id="reply" aria-labelledby="reply-title">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="reply-title">Share your details with <span data-first>them</span></h2>
+      <button type="button" class="lb-btn icon" id="reply-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div id="reply-main">
+      <div class="seg" role="tablist" aria-label="How to share your details">
+        <button type="button" role="tab" id="tab-type" aria-controls="pane-type" aria-selected="true">Type</button>
+        <button type="button" role="tab" id="tab-upload" aria-controls="pane-upload" aria-selected="false" tabindex="-1">Upload</button>
+        <button type="button" role="tab" id="tab-app" aria-controls="pane-app" aria-selected="false" tabindex="-1">I have Handleshare</button>
+      </div>
+      <form id="reply-form" novalidate>
+        <div role="tabpanel" id="pane-type" aria-labelledby="tab-type">
+          <div class="field"><label for="r-name">Name</label>
+            <input id="r-name" name="name" autocomplete="name" required maxlength="120"></div>
+          <div class="pair">
+            <div class="field"><label for="r-email">Email</label>
+              <input id="r-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="200" aria-describedby="r-reach"></div>
+            <div class="field"><label for="r-phone">Phone</label>
+              <input id="r-phone" name="phone" type="tel" autocomplete="tel" maxlength="60" aria-describedby="r-reach"></div>
+          </div>
+          <p class="hint" id="r-reach">Add an email or a phone number, or both.</p>
+          <div class="pair">
+            <div class="field"><label for="r-company">Company <span class="opt">optional</span></label>
+              <input id="r-company" name="company" autocomplete="organization" maxlength="120"></div>
+            <div class="field"><label for="r-title">Title <span class="opt">optional</span></label>
+              <input id="r-title" name="title" autocomplete="organization-title" maxlength="120"></div>
+          </div>
+          <div class="field"><label for="r-note">Note <span class="opt">optional</span></label>
+            <textarea id="r-note" name="note" maxlength="1000" rows="3"></textarea></div>
+        </div>
+        <div role="tabpanel" id="pane-upload" aria-labelledby="tab-upload" hidden>
+          <div class="field">
+            <span class="lbl" id="r-file-lbl">Business card or contact file</span>
+            <label class="drop" for="r-file">
+              <span class="thumb-s" id="r-file-thumb" aria-hidden="true"></span>
+              <span class="ln-txt"><span id="r-file-name">Choose a photo or a .vcf file</span><small id="r-file-sub">A photo of your business card, or a contact card</small></span>
+              <input id="r-file" type="file" accept="image/*,.vcf,text/vcard,text/x-vcard" aria-labelledby="r-file-lbl r-file-name">
+            </label>
+          </div>
+          <div class="field"><label for="r-uname">Name <span class="opt">optional</span></label>
+            <input id="r-uname" name="uname" autocomplete="name" maxlength="120"></div>
+          <div class="field"><label for="r-unote">Note <span class="opt">optional</span></label>
+            <textarea id="r-unote" name="unote" maxlength="1000" rows="2"></textarea></div>
+        </div>
+        <div role="tabpanel" id="pane-app" class="app-pane" aria-labelledby="tab-app" hidden>
+          <p>Send <span data-first>them</span> your own Handleshare card. It arrives in their app, encrypted the same way.</p>
+          <a class="btn primary" id="r-app-link" href="https://handleshare.com/">Open Handleshare</a>
+          <p class="small">For people with Handleshare on their iPhone. Without it, the link brings you back here.</p>
+        </div>
+        <div id="r-send-area">
+          <p class="consent">Your details are encrypted on this device before they’re sent. Only <span data-first>they</span> can read them. Handleshare can’t. <a href="https://handleshare.com/privacy" target="_blank" rel="noopener">Privacy</a></p>
+          <div class="ts" id="r-ts"></div>
+          <p class="err" id="r-err" role="alert"></p>
+          <button type="submit" class="btn primary send" id="r-send">Send</button>
+        </div>
+      </form>
+    </div>
+    <div class="done" id="reply-done" hidden>
+      <span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+      <h2 id="reply-done-title" tabindex="-1">Sent to <span data-first>them</span></h2>
+      <p>Only <span data-first>they</span> can open it.</p>
+      <button type="button" class="btn" id="reply-done-close">Done</button>
+    </div>
+  </div>
 </dialog>
 
 <script>
@@ -386,10 +558,11 @@
     var HEX = /^#[0-9a-f]{6}$/i;
     var tokens = String(style || '').trim().split(/\s+/);
     var keep = tokens.indexOf('keep') >= 0;
+    var bgToken = tokens.filter(function(t){ return /^bg=/.test(t); })[0] || '';
     var p = tokens[0], s = HEX.test(tokens[1] || '') ? tokens[1] : secondary;
     var a = HEX.test(tokens[2] || '') ? tokens[2] : null;
     var bg = HEX.test(tokens[3] || '') ? tokens[3] : null;
-    if(!HEX.test(p || '') || !HEX.test(s || '')) return { keep: keep };
+    if(!HEX.test(p || '') || !HEX.test(s || '')) return { keep: keep, bg: bgToken, colors: null };
     function rgb(h){ return [1,3,5].map(function(i){ return parseInt(h.substr(i, 2), 16); }); }
     function lum(c){
       var l = c.map(function(v){ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
@@ -435,7 +608,7 @@
     root.setProperty('--g1', css(glowing(P)));
     root.setProperty('--g2', css(glowing(S)));
     root.setProperty('--g3', css(glowing(A)));
-    return { keep: keep };
+    return { keep: keep, bg: bgToken, colors: { primary: P, secondary: S, accent: A, background: canvas } };
   }
 
   function clean(v, max){
@@ -542,6 +715,21 @@
     var about = aboutOf(f);
     var vcard = (f.vcard && f.vcard.value) || '';
     var photo = (f.senderPhoto && f.senderPhoto.value && f.senderPhoto.value.downloadURL || '').replace('${f}', 'sender.jpg');
+    var logo = (f.senderLogo && f.senderLogo.value && f.senderLogo.value.downloadURL || '').replace('${f}', 'logo.png');
+    // The sender's company logo goes top-left in the page header, where the
+    // Handleshare logo used to sit; the Handleshare mark is centred.
+    var brand = document.getElementById('nav-brand');
+    if(brand){
+      brand.innerHTML = '';
+      if(logo){
+        var li = document.createElement('img');
+        li.src = logo; li.alt = (role ? role.split(' · ').pop() : '') || 'Company logo';
+        li.onerror = function(){ li.remove(); };
+        brand.appendChild(li);
+      }
+    }
+    var replyKeys = replyKeysOf(f);
+    var firstName = who ? who.split(' ')[0] : '';
     var items = (f.items && f.items.value) || [];
     var names = (f.itemNames && f.itemNames.value) || [];
     var types = (f.itemTypes && f.itemTypes.value) || [];
@@ -600,6 +788,14 @@
     if(links.length){
       html += '<ul class="cc-rows inline links' + rise() + '" aria-label="Links">' + links.map(linkRow).join('') + '</ul>';
     }
+    // Share your details back, when the card takes encrypted replies.
+    var canReply = replyKeys && !isPreview && typeof document.getElementById('reply').showModal === 'function';
+    if(canReply){
+      html += '<div class="cc-rows inline reply-cta' + rise() + '"><button class="cc-row" type="button" id="reply-open" aria-haspopup="dialog">' +
+        '<span class="cc-ic" aria-hidden="true">' + icon('send') + '</span>' +
+        '<span class="ln-txt"><span>Share your details with ' + esc(firstName || 'them') + '</span>' +
+        '<small>Encrypted. Only ' + esc(firstName || 'they') + ' can read it.</small></span></button></div>';
+    }
     html += '</div>';
 
     if(files.length){
@@ -639,6 +835,8 @@
     if(glow) requestAnimationFrame(function(){ glow.classList.add('flash'); });
 
     previewPDFs(files);
+    if(canReply) setupReply(replyKeys, firstName);
+    background(look);
 
     var addcontact = document.getElementById('addcontact');
     if(addcontact) addcontact.addEventListener('click', function(){
@@ -682,6 +880,31 @@
     }
   }
 
+  // The sender's background: the CSS circles (default) at their speed or
+  // still, a flat colour, or a shader. Reduce Motion always gets a still one.
+  var bgCtl = null;
+  var DEFAULT_COLORS = { primary: [113, 0, 186], secondary: [194, 31, 212], accent: [243, 198, 255], background: DEFAULT_CANVAS };
+  function background(look){
+    var m = /^bg=([a-z]+)(?:@([0-9.]+))?$/.exec(look.bg || '');
+    if(!m) return;
+    var speed = m[2] != null ? Math.max(0, Math.min(2, parseFloat(m[2]) || 0)) : 1;
+    var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var still = calm || speed === 0;
+    var box = document.querySelector('.bg');
+    if(still) box.classList.add('still');
+    else box.style.setProperty('--speed', String(Math.max(speed, 0.25)));
+    if(m[1] === 'plain'){ box.classList.add('plain'); return; }
+    if(m[1] === 'drift') return;
+    var canvas = document.createElement('canvas');
+    box.appendChild(canvas);
+    import('/bg-shader.js').then(function(mod){
+      bgCtl = mod.startBackground(canvas, { style: m[1], speed: Math.max(speed, 0.25), still: still,
+        colors: look.colors || DEFAULT_COLORS });
+      if(!bgCtl) canvas.remove();
+      else if(document.documentElement.classList.contains('viewing')) bgCtl.pause(true);
+    }).catch(function(){ canvas.remove(); });
+  }
+
   // iCloud's asset CDN sends no CORS header, so a cross-origin fetch needs the
   // worker relay. A direct navigation is the fallback when even that fails.
   // Resolves true when the file was saved or opened, false when it wasn't.
@@ -691,6 +914,17 @@
     if(btn && btn.dataset.direct){
       window.open(file.url, '_blank', 'noopener');
       return Promise.resolve(true);
+    }
+    // A big file (a long video) isn't pulled into this tab's memory: on an
+    // iPhone that can crash the page. It opens straight from iCloud instead,
+    // still inside the tap, so no pop-up blocker stops it.
+    if(file.size > IN_MEMORY_MAX){
+      var big = null;
+      try { big = window.open(file.url, '_blank'); } catch(e){}
+      if(big){ try { big.opener = null; } catch(e){} return Promise.resolve(true); }
+      // Blocked (Download all, after an earlier file): its button opens it.
+      if(btn){ btn.textContent = 'Open file'; btn.dataset.direct = '1'; }
+      return Promise.resolve(false);
     }
     var original = btn && btn.textContent;
     if(btn){ btn.disabled = true; btn.textContent = 'Downloading…'; }
@@ -717,11 +951,21 @@
 
   // `keep` holds the blob for reuse: PDFs only (preview, viewer, download).
   // Keeping every video of "Download all" in memory can crash iOS Safari.
+  // A PDF's preview, viewer and download share one fetch, and only PDFs up
+  // to KEEP_MAX_BYTES stay in memory afterwards.
+  var IN_MEMORY_MAX = 150 * 1024 * 1024;
+  var KEEP_MAX_BYTES = 25 * 1024 * 1024;
   function fetchBlob(file, keep){
     if(file.blob) return Promise.resolve(file.blob);
-    return fetch(WORKER + '/asset?url=' + encodeURIComponent(file.url))
+    if(file.loading) return file.loading;
+    var p = fetch(WORKER + '/asset?url=' + encodeURIComponent(file.url))
       .then(function(r){ if(!r.ok) throw new Error('relay ' + r.status); return r.blob(); })
-      .then(function(blob){ if(keep) file.blob = blob; return blob; });
+      .then(function(blob){ if(keep && blob.size <= KEEP_MAX_BYTES) file.blob = blob; return blob; });
+    if(keep){
+      file.loading = p;
+      p.then(function(){ file.loading = null; }, function(){ file.loading = null; });
+    }
+    return p;
   }
 
   // First-page previews for PDFs. pdf.js loads only if the card has a PDF,
@@ -828,7 +1072,11 @@
     var cur = list.indexOf(files[index]);
     if(cur < 0) return;
     var el = (V && V.el) || buildViewer();
-    V = { el: el, files: files, list: list, cur: cur, trigger: trigger, scrollY: window.scrollY, token: 0, pushed: false, observer: null };
+    V = { el: el, files: files, list: list, cur: cur, trigger: trigger, scrollY: window.scrollY, token: 0, pushed: false, observer: null, pdf: null };
+    // The drifting backdrop and the blurred glass over it are hidden behind
+    // the viewer; stop repainting them.
+    document.documentElement.classList.add('viewing');
+    if(bgCtl) bgCtl.pause(true);
     // A fixed body is the only scroll lock iOS Safari honours.
     document.body.style.position = 'fixed';
     document.body.style.top = (-V.scrollY) + 'px';
@@ -854,6 +1102,8 @@
     document.body.style.top = '';
     document.body.style.width = '';
     window.scrollTo(0, V.scrollY);
+    document.documentElement.classList.remove('viewing');
+    if(bgCtl) bgCtl.pause(false);
     var wrap = document.querySelector('.wrap');
     if(wrap){ if('inert' in wrap) wrap.inert = false; else wrap.removeAttribute('aria-hidden'); }
     if(V.pushed){ V.pushed = false; try { history.back(); } catch(e){} }
@@ -868,6 +1118,9 @@
     var v = stage.querySelector('video');
     if(v){ try { v.pause(); v.removeAttribute('src'); v.load(); } catch(e){} }
     if(V.observer){ V.observer.disconnect(); V.observer = null; }
+    // pdf.js keeps a document in its worker until it's destroyed: without
+    // this, every PDF opened in one visit stayed in memory.
+    if(V.pdf){ try { V.pdf.destroy(); } catch(e){} V.pdf = null; }
     V.token++;
     stage.innerHTML = '';
   }
@@ -916,6 +1169,7 @@
       .then(function(d){
         if(tok !== V.token){ d.destroy(); return; }
         pdf = d;
+        V.pdf = d;
         doc.innerHTML = '';
         var width = Math.min(doc.clientWidth - 24, 900);
         var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -934,20 +1188,30 @@
           if(c._drawn) return;
           c._drawn = true;
           d.getPage(parseInt(c.dataset.page, 10)).then(function(page){
-            if(tok !== V.token) return;
+            if(tok !== V.token || !c._drawn) return;
             var base = page.getViewport({ scale: 1 });
             var vp = page.getViewport({ scale: (width / base.width) * dpr });
             c.width = Math.round(vp.width);
             c.height = Math.round(vp.height);
             c.style.height = Math.round(width * base.height / base.width) + 'px';
-            return page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+            c._task = page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+            return c._task.promise;
           }).catch(function(){});
+        };
+        // Each drawn page holds ~17 MB of pixels. A long PDF kept them all and
+        // crashed iPhone Safari, so pages well off screen give theirs back and
+        // are drawn again when they return. The height stays: nothing jumps.
+        var release = function(c){
+          if(!c._drawn) return;
+          c._drawn = false;
+          if(c._task){ try { c._task.cancel(); } catch(e){} c._task = null; }
+          c.width = 0; c.height = 0;
         };
         draw(pages[0]);
         if('IntersectionObserver' in window){
           V.observer = new IntersectionObserver(function(entries){
-            entries.forEach(function(e){ if(e.isIntersecting){ V.observer && V.observer.unobserve(e.target); draw(e.target); } });
-          }, { root: doc, rootMargin: '800px 0px' });
+            entries.forEach(function(e){ if(e.isIntersecting) draw(e.target); else release(e.target); });
+          }, { root: doc, rootMargin: '1600px 0px' });
           pages.forEach(function(c){ V.observer.observe(c); });
         } else {
           pages.slice(0, 12).forEach(draw);
@@ -1015,6 +1279,7 @@
     phone: '<path d="M1.5 4.5a3 3 0 0 1 3-3h1.372c.86 0 1.61.586 1.819 1.42l1.105 4.423a1.875 1.875 0 0 1-.694 1.955l-1.293.97c-.135.101-.164.249-.126.352a11.285 11.285 0 0 0 6.697 6.697c.103.038.25.009.352-.126l.97-1.293a1.875 1.875 0 0 1 1.955-.694l4.423 1.105c.834.209 1.42.959 1.42 1.82V19.5a3 3 0 0 1-3 3h-2.25C8.552 22.5 1.5 15.448 1.5 6.75V4.5Z"/>',
     mail: '<path d="M1.5 8.67v8.58a3 3 0 0 0 3 3h15a3 3 0 0 0 3-3V8.67l-8.928 5.493a3 3 0 0 1-3.144 0L1.5 8.67Z"/><path d="M22.5 6.908V6.75a3 3 0 0 0-3-3h-15a3 3 0 0 0-3 3v.158l9.714 5.978a1.5 1.5 0 0 0 1.572 0L22.5 6.908Z"/>',
     link: '<path d="M19.902 4.098a3.75 3.75 0 0 0-5.304 0l-4.5 4.5a3.75 3.75 0 0 0 1.035 6.037.75.75 0 0 1-.646 1.353 5.25 5.25 0 0 1-1.449-8.45l4.5-4.5a5.25 5.25 0 1 1 7.424 7.424l-1.757 1.757a.75.75 0 1 1-1.06-1.06l1.757-1.757a3.75 3.75 0 0 0 0-5.304Zm-7.389 4.267a.75.75 0 0 1 1-.353 5.25 5.25 0 0 1 1.449 8.45l-4.5 4.5a5.25 5.25 0 1 1-7.424-7.424l1.757-1.757a.75.75 0 1 1 1.06 1.06l-1.757 1.757a3.75 3.75 0 1 0 5.304 5.304l4.5-4.5a3.75 3.75 0 0 0-1.035-6.037.75.75 0 0 1-.354-1Z"/>',
+    send: '<path d="M3.478 2.404a.75.75 0 0 0-.926.941l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.519 60.519 0 0 0 18.445-8.986.75.75 0 0 0 0-1.218A60.517 60.517 0 0 0 3.478 2.404Z"/>',
     pin: '<path d="m11.54 22.351.07.04.028.016a.76.76 0 0 0 .723 0l.028-.015.071-.041a16.975 16.975 0 0 0 1.144-.742 19.58 19.58 0 0 0 2.683-2.282c1.944-1.99 3.963-4.98 3.963-8.827a8.25 8.25 0 0 0-16.5 0c0 3.846 2.02 6.837 3.963 8.827a19.58 19.58 0 0 0 2.682 2.282 16.975 16.975 0 0 0 1.145.742ZM12 13.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>'
   };
   function icon(name){
@@ -1202,7 +1467,10 @@
       return !/^TEL[;:]/i.test(l) || l.slice(l.indexOf(':') + 1).replace(/\D/g, '').length >= 5;
     }).join('\r\n');
     if(who && !/^FN[:;]/m.test(text)) text = text.replace(/^(N[:;].*)$/m, '$1\r\nFN:' + who.replace(/[\r\n]/g, ' '));
-    var done = function(t){ saveBlob(new Blob([t], { type: 'text/vcard;charset=utf-8' }), name + '.vcf'); };
+    var done = function(t){
+      saveBlob(new Blob([t], { type: 'text/vcard;charset=utf-8' }), name + '.vcf');
+      if(typeof window.hsAfterSave === 'function') window.hsAfterSave();
+    };
     if(!photoURL || /^PHOTO[:;]/m.test(text)){ done(text); return; }
     if(btn) btn.disabled = true;
     fetch(WORKER + '/asset?url=' + encodeURIComponent(photoURL))
@@ -1250,6 +1518,395 @@
     a.click();
     a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }
+
+  // ---- Share your details back -------------------------------------------
+  // Three ways: type them, upload a business-card photo or a .vcf, or (with
+  // the app) send your own card from Handleshare. Whatever is typed or
+  // chosen is encrypted here, once per reply key (reply-crypto.js, format
+  // hsr1), and only ciphertext is posted. Turnstile stands in for an account.
+
+  var REPLY_MAX_FILE = 3 * 1024 * 1024;
+  var REPLY_MAX_BODY = 10 * 1024 * 1024;
+  var TURNSTILE_JS = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=hsTurnstileReady';
+
+  // The card's public reply keys (/card strips everything else). No owner
+  // key, no reply UI.
+  function replyKeysOf(f){
+    try {
+      var o = JSON.parse((f.replyKeys && f.replyKeys.value) || '');
+      var keys = (o && o.v === 1 && Array.isArray(o.keys) ? o.keys : []).filter(function(k){
+        return k && typeof k.kid === 'string' && typeof k.x === 'string' && typeof k.y === 'string' && (k.role === 'owner' || k.role === 'team');
+      }).slice(0, 2);
+      return keys.some(function(k){ return k.role === 'owner'; }) ? keys : null;
+    } catch(err){ return null; }
+  }
+
+  function setupReply(keys, firstName){
+    var $ = function(id){ return document.getElementById(id); };
+    var dlg = $('reply'), openBtn = $('reply-open'), form = $('reply-form');
+    var main = $('reply-main'), done = $('reply-done'), errEl = $('r-err'), send = $('r-send'), sendArea = $('r-send-area');
+    var meta = document.querySelector('meta[name="hs-turnstile"]');
+    var siteKey = meta && meta.content;
+    // Typing and uploading need Turnstile and WebCrypto; the app's way works regardless.
+    var webOK = !!(siteKey && window.crypto && window.crypto.subtle && window.fetch && window.Promise);
+    var sending = false, sent = false, everSent = false, upload = null, cryptoMod = null;
+    var ts = { loading: null, id: null, pending: null, used: false };
+
+    if(firstName) Array.prototype.forEach.call(dlg.querySelectorAll('[data-first]'), function(el){ el.textContent = firstName; });
+    // Another domain on purpose: iOS opens a universal link in the app only
+    // when it leads off the page's own domain.
+    $('r-app-link').href = 'https://handleshare.com/r/' + encodeURIComponent(recordName);
+
+    var ids = ['type', 'upload', 'app'];
+    var tabs = ids.map(function(id){ return $('tab-' + id); });
+    var panes = ids.map(function(id){ return $('pane-' + id); });
+    var current = 0;
+    function select(i, focus){
+      current = i;
+      tabs.forEach(function(t, j){
+        t.setAttribute('aria-selected', j === i ? 'true' : 'false');
+        t.tabIndex = j === i ? 0 : -1;
+        panes[j].hidden = j !== i;
+      });
+      sendArea.hidden = i === 2;
+      setError('');
+      if(focus) tabs[i].focus();
+    }
+    tabs.forEach(function(t, i){ t.addEventListener('click', function(){ select(i); }); });
+    dlg.querySelector('.seg').addEventListener('keydown', function(ev){
+      var shown = tabs.filter(function(t){ return !t.hidden; });
+      var at = shown.indexOf(tabs[current]), to = -1;
+      if(ev.key === 'ArrowRight') to = (at + 1) % shown.length;
+      else if(ev.key === 'ArrowLeft') to = (at - 1 + shown.length) % shown.length;
+      else if(ev.key === 'Home') to = 0;
+      else if(ev.key === 'End') to = shown.length - 1;
+      if(to < 0) return;
+      ev.preventDefault();
+      select(tabs.indexOf(shown[to]), true);
+    });
+    if(!webOK){
+      dlg.querySelector('.seg').hidden = true;
+      select(2);
+    } else {
+      select(0);
+    }
+
+    function setError(msg){ errEl.textContent = msg || ''; }
+    function val(id){ return ($(id).value || '').replace(/\s+/g, ' ').trim(); }
+    function note(id){ return ($(id).value || '').replace(/\r/g, '').trim(); }
+    function mark(id, bad){ if(bad) $(id).setAttribute('aria-invalid', 'true'); else $(id).removeAttribute('aria-invalid'); }
+
+    function loadCrypto(){
+      if(!cryptoMod) cryptoMod = import('/reply-crypto.js').catch(function(e){ cryptoMod = null; throw e; });
+      return cryptoMod;
+    }
+    function loadTurnstile(){
+      if(ts.loading) return ts.loading;
+      ts.loading = new Promise(function(res, rej){
+        window.hsTurnstileReady = function(){ res(window.turnstile); };
+        var s = document.createElement('script');
+        s.src = TURNSTILE_JS;
+        s.async = true;
+        s.onerror = function(){ ts.loading = null; rej(new Error('turnstile')); };
+        document.head.appendChild(s);
+      }).then(function(t){
+        // Invisible unless Cloudflare needs the visitor to tick a box.
+        ts.id = t.render('#r-ts', {
+          sitekey: siteKey, theme: 'dark', appearance: 'interaction-only', execution: 'execute', action: 'reply',
+          callback: function(token){ if(ts.pending){ ts.pending.res(token); ts.pending = null; } },
+          'error-callback': function(){ if(ts.pending){ ts.pending.rej({ code: 'ts' }); ts.pending = null; } },
+          'expired-callback': function(){ ts.used = true; }
+        });
+        return t;
+      });
+      return ts.loading;
+    }
+    function turnstileToken(){
+      return loadTurnstile().catch(function(){ throw { code: 'ts' }; }).then(function(t){
+        return new Promise(function(res, rej){
+          ts.pending = { res: res, rej: rej };
+          try {
+            if(ts.used) t.reset(ts.id);
+            ts.used = true;
+            t.execute(ts.id);
+          } catch(e){ ts.pending = null; rej({ code: 'ts' }); }
+          setTimeout(function(){ if(ts.pending){ ts.pending = null; rej({ code: 'ts' }); } }, 90000);
+        });
+      });
+    }
+
+    // ---- Upload -------------------------------------------------------------
+    var fileInput = $('r-file'), thumb = $('r-file-thumb'), fileName = $('r-file-name'), fileSub = $('r-file-sub');
+    var FILE_GLYPH = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1.5 6a2.25 2.25 0 0 1 2.25-2.25h16.5A2.25 2.25 0 0 1 22.5 6v12a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 18V6ZM3 16.06V18c0 .414.336.75.75.75h16.5A.75.75 0 0 0 21 18v-1.94l-2.69-2.689a1.5 1.5 0 0 0-2.12 0l-.88.879.97.97a.75.75 0 1 1-1.06 1.06l-5.16-5.159a1.5 1.5 0 0 0-2.12 0L3 16.061Zm10.125-7.81a1.125 1.125 0 1 1 2.25 0 1.125 1.125 0 0 1-2.25 0Z" clip-rule="evenodd"/></svg>';
+    var thumbURL = null;
+    function showFile(title, sub, img){
+      if(thumbURL){ URL.revokeObjectURL(thumbURL); thumbURL = null; }
+      if(img){ thumbURL = URL.createObjectURL(img); thumb.innerHTML = '<img alt="" src="' + thumbURL + '">'; }
+      else thumb.innerHTML = FILE_GLYPH;
+      fileName.textContent = title;
+      fileSub.textContent = sub;
+    }
+    showFile('Choose a photo or a .vcf file', 'A photo of your business card, or a contact card');
+
+    // Each pick gets a number; a slow one (a big photo still resizing) that
+    // finishes after a newer pick is dropped, so the photo sent is always the
+    // one shown.
+    var pickSeq = 0;
+    var EMPTY_TITLE = 'Choose a photo or a .vcf file', EMPTY_SUB = 'A photo of your business card, or a contact card';
+    fileInput.addEventListener('change', function(){
+      var file = fileInput.files && fileInput.files[0];
+      var seq = ++pickSeq;
+      var latest = function(){ return seq === pickSeq; };
+      upload = null;
+      setError('');
+      // Nothing chosen (a cancelled picker) clears the old choice from view
+      // too: showing a file that Send then says is missing is worse.
+      if(!file){ showFile(EMPTY_TITLE, EMPTY_SUB); return; }
+      var isVcf = /\.vcf$/i.test(file.name) || /vcard/i.test(file.type);
+      if(isVcf){
+        if(file.size > 1024 * 1024){ showFile('Choose a photo or a .vcf file', 'That contact file is too large.'); setError('That contact file is too large.'); return; }
+        file.text().then(function(text){
+          if(!latest()) return;
+          if(!/BEGIN:VCARD/i.test(text)) throw new Error('not a vcard');
+          upload = { vcard: text };
+          showFile(clean(file.name, 60) || 'contact.vcf', 'Contact card · ' + bytes(file.size));
+        }).catch(function(){
+          if(!latest()) return;
+          showFile('Choose a photo or a .vcf file', 'That file isn’t a contact card.');
+          setError('That file isn’t a contact card. Choose a .vcf file or a photo.');
+        });
+        return;
+      }
+      if(!/^image\//.test(file.type) && !/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name)){
+        showFile(EMPTY_TITLE, EMPTY_SUB);
+        setError('Choose a photo of your business card or a .vcf file.');
+        return;
+      }
+      showFile('Preparing photo…', clean(file.name, 60));
+      downscale(file).then(function(blob){
+        return blobBase64(blob).then(function(data){
+          if(!latest()) return;
+          upload = { data: data };
+          showFile('Business card photo', 'JPEG · ' + bytes(blob.size), blob);
+        });
+      }).catch(function(e){
+        if(!latest()) return;
+        showFile(EMPTY_TITLE, EMPTY_SUB);
+        setError(e && e.message === 'too large'
+          ? 'That photo is too large to send. Try another one.'
+          : 'Couldn’t read that photo. Try a JPEG or PNG.');
+      });
+    });
+
+    // At most 2000 px on the long side, JPEG 0.85; smaller steps only if
+    // that still comes out over 3 MB.
+    function downscale(file){
+      return new Promise(function(res, rej){
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function(){ URL.revokeObjectURL(url); res(img); };
+        img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('decode')); };
+        img.src = url;
+      }).then(function(img){
+        var steps = [[2000, 0.85], [1600, 0.8], [1200, 0.75]], i = 0;
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if(!w || !h) throw new Error('decode');
+        return (function next(){
+          var st = steps[i++], scale = Math.min(1, st[0] / Math.max(w, h));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(w * scale));
+          c.height = Math.max(1, Math.round(h * scale));
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; // transparent PNGs flatten onto white, not black
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          return new Promise(function(r){ c.toBlob(r, 'image/jpeg', st[1]); }).then(function(b){
+            if(!b) throw new Error('decode');
+            if(b.size <= REPLY_MAX_FILE) return b;
+            if(i >= steps.length) throw new Error('too large');
+            return next();
+          });
+        })();
+      });
+    }
+    function blobBase64(blob){
+      return new Promise(function(res, rej){
+        var fr = new FileReader();
+        fr.onload = function(){ res(String(fr.result).split(',')[1] || ''); };
+        fr.onerror = rej;
+        fr.readAsDataURL(blob);
+      });
+    }
+
+    // ---- Send ---------------------------------------------------------------
+    function collect(){
+      ['r-name', 'r-email', 'r-phone'].forEach(function(id){ mark(id, false); });
+      if(current === 0){
+        var p = { kind: 'form', name: val('r-name'), email: val('r-email'), phone: val('r-phone'),
+                  company: val('r-company'), title: val('r-title'), note: note('r-note') };
+        if(!p.name){ mark('r-name', true); setError('Add your name.'); $('r-name').focus(); return null; }
+        if(!p.email && !p.phone){
+          mark('r-email', true); mark('r-phone', true);
+          setError('Add an email or a phone number.'); $('r-email').focus(); return null;
+        }
+        if(p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)){
+          mark('r-email', true); setError('That email address doesn’t look right.'); $('r-email').focus(); return null;
+        }
+        if(p.phone && p.phone.replace(/\D/g, '').length < 5){
+          mark('r-phone', true); setError('That phone number looks too short.'); $('r-phone').focus(); return null;
+        }
+        return p;
+      }
+      if(!upload){ setError('Choose a photo of your business card or a .vcf file.'); fileInput.focus(); return null; }
+      var u = { kind: 'upload', name: val('r-uname'), note: note('r-unote') };
+      if(upload.vcard) u.vcard = upload.vcard;
+      else u.files = [{ name: 'card.jpg', type: 'image/jpeg', data: upload.data }];
+      return u;
+    }
+
+    function messageFor(err){
+      var who = firstName || 'They';
+      var s = err && err.status, code = err && err.code;
+      if(s === 402) return who + ' can’t receive more replies right now.';
+      if(s === 429) return 'Too many tries. Wait a few minutes, then try again.';
+      if(s === 403 || code === 'ts') return 'We couldn’t check that you’re a person. Try again.';
+      if(s === 410) return 'This card isn’t available anymore.';
+      if(s === 409) return who + ' isn’t taking replies on this card anymore.';
+      if(s === 413 || code === 'large') return 'That’s too large to send. Try a smaller photo.';
+      if(s === 503) return 'Sending from the web isn’t available right now. Try the Handleshare app.';
+      return 'Couldn’t send. Check your connection and try again.';
+    }
+
+    form.addEventListener('submit', function(ev){
+      ev.preventDefault();
+      if(sending || current === 2) return;
+      setError('');
+      var plain = collect();
+      if(!plain) return;
+      plain.sentAt = Date.now();
+      sending = true;
+      send.disabled = true;
+      send.textContent = 'Encrypting…';
+      Promise.all([loadCrypto(), turnstileToken()]).then(function(r){
+        var mod = r[0], token = r[1];
+        var ks = mod.parseReplyKeys({ v: 1, keys: keys });
+        if(!ks) throw { status: 409 };
+        return mod.encryptReply(recordName, ks, plain).then(function(envelopes){
+          var body = JSON.stringify({ envelopes: envelopes, turnstile: token });
+          if(body.length > REPLY_MAX_BODY) throw { code: 'large' };
+          send.textContent = 'Sending…';
+          return fetch(WORKER + '/reply/' + encodeURIComponent(recordName), {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: body, cache: 'no-store'
+          });
+        });
+      }).then(function(r){
+        if(r.ok){ showDone(); return; }
+        return r.json().catch(function(){ return {}; }).then(function(j){ throw { status: r.status, code: j && j.error }; });
+      }).catch(function(err){
+        setError(messageFor(err));
+      }).then(function(){
+        sending = false;
+        send.disabled = false;
+        send.textContent = 'Send';
+      });
+    });
+
+    // ---- Draft --------------------------------------------------------------
+    // iOS Safari reloads a tab it put away while the visitor was in another
+    // app (copying a number from Contacts, say), and a reload wiped what they
+    // had typed. The typed fields are kept in this tab's sessionStorage until
+    // they're sent: never sent anywhere, gone when the tab closes. A chosen
+    // photo isn't kept; it's quick to choose again.
+    var DRAFT_KEY = 'hs-reply-draft:' + recordName;
+    var DRAFT_FIELDS = ['r-name', 'r-email', 'r-phone', 'r-company', 'r-title', 'r-note', 'r-uname', 'r-unote'];
+    function saveDraft(){
+      if(sent) return;
+      var d = { tab: current }, any = false;
+      DRAFT_FIELDS.forEach(function(id){ var v = $(id).value; if(v){ d[id] = v; any = true; } });
+      try {
+        if(any) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+        else sessionStorage.removeItem(DRAFT_KEY);
+      } catch(e){}
+    }
+    function clearDraft(){ try { sessionStorage.removeItem(DRAFT_KEY); } catch(e){} }
+    function restoreDraft(){
+      var d = null;
+      try { d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch(e){}
+      if(!d || typeof d !== 'object') return false;
+      var any = false;
+      DRAFT_FIELDS.forEach(function(id){
+        if(typeof d[id] === 'string' && d[id]){ $(id).value = d[id].slice(0, $(id).maxLength > 0 ? $(id).maxLength : 1000); any = true; }
+      });
+      if(any && webOK && (d.tab === 0 || d.tab === 1)) select(d.tab);
+      return any;
+    }
+    form.addEventListener('input', saveDraft);
+    tabs.forEach(function(t){ t.addEventListener('click', saveDraft); });
+
+    function showDone(){
+      clearDraft();
+      sent = true;
+      everSent = true;
+      main.hidden = true;
+      done.hidden = false;
+      $('reply-done-title').focus();
+    }
+    function resetAll(){
+      form.reset();
+      clearDraft();
+      upload = null;
+      pickSeq++;
+      showFile(EMPTY_TITLE, EMPTY_SUB);
+      sent = false;
+      main.hidden = false;
+      done.hidden = true;
+      select(webOK ? 0 : 2);
+    }
+
+    // ---- Open and close -----------------------------------------------------
+    function open(){
+      if(dlg.open) return;
+      if(sent) resetAll();
+      dlg.showModal();
+      // Warm up while they type, so Send doesn't wait on downloads.
+      if(webOK){ loadCrypto().catch(function(){}); loadTurnstile().catch(function(){}); }
+      // The tabs, not the first field: on a phone a keyboard shouldn't
+      // cover the choices before they've seen them.
+      (webOK ? tabs[current] : $('reply-close')).focus();
+    }
+    openBtn.addEventListener('click', open);
+    // Not mid-send (Esc and the backdrop already wait): closing then hid
+    // whether the reply went through.
+    $('reply-close').addEventListener('click', function(){ if(!sending) dlg.close(); });
+    $('reply-done-close').addEventListener('click', function(){ dlg.close(); });
+    // Tap outside the sheet to dismiss it (the dialog itself is only the backdrop there).
+    dlg.addEventListener('click', function(ev){ if(ev.target === dlg && !sending) dlg.close(); });
+    // Escape closes, except mid-send.
+    dlg.addEventListener('cancel', function(ev){ if(sending) ev.preventDefault(); });
+    dlg.addEventListener('close', function(){
+      if(sent) resetAll();
+      if(location.hash === '#reply'){ try { history.replaceState(null, '', location.pathname + location.search); } catch(e){} }
+      openBtn.focus();
+    });
+    // A draft brought back after a reload reopens the sheet where they were.
+    var hadDraft = restoreDraft();
+    // handleshare.me/r/<id> without the app lands here with #reply.
+    if(location.hash === '#reply' || hadDraft) open();
+    window.addEventListener('hashchange', function(){ if(location.hash === '#reply') open(); });
+    // An exchange code (the app's Exchange QR) ends in #x: they just met, so
+    // offer to share back once the card has risen in, not before.
+    if(location.hash === '#x'){
+      try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+      setTimeout(function(){ if(!dlg.open && !everSent) open(); }, 900);
+    }
+    // After Save contact: the moment someone has your details, offer theirs
+    // back. Once per visit, and never after they've already replied.
+    var offeredAfterSave = false;
+    window.hsAfterSave = function(){
+      if(offeredAfterSave || everSent || dlg.open) return;
+      offeredAfterSave = true;
+      setTimeout(function(){ if(!dlg.open) open(); }, 1200);
+    };
   }
 
   // Report this card (the dialog above). Answers "thanks" whatever happens:

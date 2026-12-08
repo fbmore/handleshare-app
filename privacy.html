@@ -6,7 +6,7 @@
 <title>Handleshare — Privacy Policy</title>
 <link rel="canonical" href="https://handleshare.com/privacy.html">
 <meta name="apple-itunes-app" content="app-id=581295018">
-<meta name="description" content="Handleshare's privacy policy: no accounts, no tracking, no analytics in the app, no servers of ours. Your card stays on your device and in your own private iCloud.">
+<meta name="description" content="Handleshare's privacy policy: no accounts, no tracking, no analytics in the app. Your cards and the people you meet stay on your device and in your own private iCloud; replies to your card links are encrypted so only you can read them.">
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="page.css">
@@ -18,12 +18,12 @@
   <main id="main">
     <p class="kicker">Handleshare</p>
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: 27 November 2026</p>
+    <p class="updated">Last updated: 3 December 2026</p>
 
-    <p>Handleshare is a digital business card app, with as many profiles as you need, that you fill in yourself and share on your own terms. Everything you put in the app stays on your device and, if you use iCloud, in your own private iCloud account, which we can't read. The one exception is a card link you choose to create, described below.</p>
+    <p>Handleshare is a digital business card app, with as many profiles as you need, that you fill in yourself and share on your own terms. Everything you put in the app stays on your device and, if you use iCloud, in your own private iCloud account, which we can't read. The exceptions are a card link you choose to create, replies people send you through one, and Teams, all described below.</p>
 
     <div class="card accent">
-      <p><strong>In short</strong> — No accounts. No tracking. No analytics in the app. No advertising. Your cards never sit on a server of ours. Your card is shared only when you choose to share it, and a card link publishes only what you pick, until it expires.</p>
+      <p><strong>In short</strong> — No accounts. No tracking. No analytics in the app. No advertising. Your cards and the people you meet never sit on a server of ours, and replies to your links are encrypted so that only you can read them. Your card is shared only when you choose to share it, and a card link publishes only what you pick, until it expires.</p>
     </div>
 
     <h2>What you put into Handleshare</h2>
@@ -47,22 +47,58 @@
       <li><strong>Reporting and review.</strong> Every shared page has a "Report this card" button. A report keeps the reason, the time and a one-way hash of the reporter's IP address (so one person counts once), for 30 days, and emails us the link's address. When three different people report a link within a day, it is paused until we look at it. To keep card links free of unlawful content, we may open the files on any live link, for example one that was reported or is being opened unusually often. Our review page shows a link's files, counts and dates; it doesn't show your name, contact details, photo or file names. We can block or delete a link that breaks the <a href="terms.html">terms</a>. A link holding child sexual abuse material is kept and reported to the National Center for Missing &amp; Exploited Children, as U.S. law requires.</li>
     </ul>
 
+    <h2 id="replies">Replies to your card links</h2>
+    <p>When you leave "Let people reply with their details" on, someone who opens your card link can send you their details: typed into a form, as a photo of their business card or a contact file, or from their own Handleshare app. What they send is encrypted on their device, in their browser or app, with a key that only your devices hold (kept in your iCloud Keychain). We can't read it. Until they send it, what they type into the form is kept only in that browser tab, so reloading the page doesn't lose it; it is deleted when they send it or close the tab, and never leaves their device unencrypted.</p>
+    <ul>
+      <li><strong>What our server keeps.</strong> The encrypted reply waits on our link server, which runs on Cloudflare, until one of your devices collects it, and for no more than 30 days. Your device then deletes it from the server. To let your phone know a reply arrived, the server also writes a small record to the app's iCloud database that holds only a random inbox number, the reply's size and the time. It holds no name, no card address and none of the reply.</li>
+      <li><strong>Notifications.</strong> If you allow notifications, Apple's push service tells your phone "Someone shared their details with you". The name is never in the notification, because our server can't read it.</li>
+      <li><strong>Keeping out bots.</strong> The reply form uses Cloudflare Turnstile, which may check the browser it runs in. Its <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a> applies to that check. A reply sent from the Handleshare app is instead checked against the sender's own live card link. We count replies per uploader, using the same one-way hash as the view counts, to apply the free plan's allowance. We also briefly count replies per sender, keyed by a one-way hash of their IP address, to stop floods.</li>
+      <li><strong>If you're the one replying.</strong> Only the person whose card you replied to can read what you send. Replying from the Handleshare app shares a card link of your own, which lets them open your card.</li>
+    </ul>
+
+    <h2 id="people">People</h2>
+    <p>People is the list of everyone you meet: cards you scan, contacts you add, and replies you receive. Like your cards, it is stored on your device and in your own private iCloud. Notes, tags and follow-up status stay with it. Nothing in People is sent to us. A spreadsheet or contacts file you export goes only where you send it.</p>
+
+    <h2 id="logo">Your logo</h2>
+    <p>A logo you add to a theme is stored with the theme on your device and in your private iCloud. It shows on your card, in your email signature, and on card links you create, where it is uploaded with the rest of the card.</p>
+
+    <h2 id="teams">Teams</h2>
+    <p>A company can buy Handleshare for its people. The person who runs the team buys a plan, invites people with a link, and sets a template for everyone's work card, in the app or on the web: company name, colors, logo, links, credentials and a line for the email signature. To make this work, our server (on Cloudflare) keeps:</p>
+    <ul>
+      <li>the team's name, its plan, the number of seats, the invite code and the template;</li>
+      <li>for each member: the name they type when joining, when they joined or left, and the anonymous purchase identifier RevenueCat uses for their install (no Apple ID);</li>
+      <li>work details the admin imports for people they invite (see below);</li>
+      <li>the addresses of card links made from work cards, so they can be stopped when someone leaves;</li>
+      <li>the team's contacts, end-to-end encrypted (see below);</li>
+      <li>one-way hashes of the access keys the app uses, never the keys themselves.</li>
+    </ul>
+    <p>Members get Pro through RevenueCat for as long as they're on the team. The person who runs the team sees members' names and join dates. They never see members' other cards, or anyone collected on those cards.</p>
+    <p><strong>Team contacts.</strong> People a member collects on their work card — cards they scan, contacts they add, and replies to their work links — are shared with the team. Each one is encrypted on the member's phone to the team's key before it's uploaded, and only the team admin's devices hold that key. We store only the encrypted copy and can't read it. When a member edits or deletes one, the team's copy follows; a deleted one leaves a record with no content (an id, who collected it, and when). Work contacts stay with the team when a member leaves. People on a member's other cards are never shared.</p>
+    <p><strong>Web admin.</strong> The team admin can see and export the team's contacts, edit the work card template, and manage members and invites, at handleshare.me/team. To sign in, they scan a code on the page with their iPhone. That sends the browser the team's key, encrypted to a key the browser made for that sign-in, so contacts are decrypted only in that browser. The key is kept only in that browser tab, and is gone when the tab closes or the admin signs out. A sign-in lasts 12 hours; we keep a one-way hash of its token, the team and the times. Sign-in codes expire after 10 minutes.</p>
+    <p><strong>Email invites.</strong> If the admin invites people by email, we pass the addresses to Resend, our email provider, to deliver the invitation, and don't store them. We keep only a count of how many invitations a team sent each day, for two days.</p>
+    <p><strong>Imported team members.</strong> In the web admin, the admin can import the people they're inviting from a spreadsheet, so each person's work card is filled in when they join. For each person we store, on our server, what the admin imports: name, work email, job title, phone and pronouns, plus a personal invite link and when it was sent and used. We use these details only to fill in that person's work card. When the admin asks, we email the person their invite through Resend. When the person joins, their job title, phone and pronouns are deleted from our server (they're on their work card now, on their phone); their name and work email are kept while they're on the team, so the admin can see who joined, and deleted when they leave or are removed. The admin can edit or remove someone who hasn't joined yet at any time. An invite that isn't used within 90 days of being added or last sent is deleted with everything stored for it.</p>
+    <p>When someone leaves or is removed, their work card is taken off their phone, its links stop working, and Pro from the team ends. The People list on their phone stays on their phone. Team records are kept while the team exists. The person who runs a team can ask us to delete its data at <a href="mailto:support@handleshare.com">support@handleshare.com</a>.</p>
+
+    <h2 id="domains">Your own domain (Pro and Teams)</h2>
+    <p>Pro users and teams can give their card links their own address, like cards.yourcompany.com. They set it up on a computer at handleshare.me/account (Pro) or handleshare.me/team (Teams), signing in by scanning a code with their iPhone. For Pro, we keep RevenueCat's anonymous identifier for the install, a one-way hash of the account's access key, the date it was made, and the addresses of card links made for that domain. We also note whether Pro is active, for up to six hours. For the domain itself we keep the hostname, who it belongs to, its setup and certificate status, any verification record and error messages, and the times we checked. Cloudflare sees the hostname, because it issues the certificate. A domain only shows card links made for it. It's kept until the owner removes it, which also removes it at Cloudflare.</p>
+
     <h2>Backups you create</h2>
-    <p>Handleshare can save a backup file containing everything above — profiles, attachments, scans and photos — into its own folder on your iPhone, visible in Files under On My iPhone → Handleshare → Backups. It is created on your device and stays there unless you move or share it yourself. Anyone with access to that file can read its contents, so treat it like any other copy of your personal data: keep it somewhere you trust, and delete backups you no longer need.</p>
+    <p>Handleshare can save a backup file containing everything above — profiles, attachments, scans, People and photos — into its own folder on your iPhone, visible in Files under On My iPhone → Handleshare → Backups. It is created on your device and stays there unless you move or share it yourself. Anyone with access to that file can read its contents, so treat it like any other copy of your personal data: keep it somewhere you trust, and delete backups you no longer need.</p>
 
     <h2>Scanning other people's cards</h2>
-    <p>If you scan a paper business card or a QR code, the resulting contact information is processed on your device and kept in a local scan history. If you choose to save a scanned contact, it is added to your device's Contacts — with your permission, using Apple's Contacts framework. Scanned data is not uploaded anywhere by Handleshare.</p>
+    <p>If you scan a paper business card or a QR code, the resulting contact information is read on your device and kept in a local scan history. You can save the person to People, which syncs through your private iCloud, or to your device's Contacts. Saving to Contacts opens Apple's new-contact screen, which needs no permission. Scanned data is not uploaded anywhere by Handleshare.</p>
 
     <h2>Device permissions</h2>
     <ul>
       <li><strong>Camera</strong> — to scan QR codes and paper business cards.</li>
       <li><strong>Photo library</strong> — to pick a profile photo or an image for a link, and to save QR codes or card images if you export them.</li>
+      <li><strong>Notifications</strong> — asked the first time you share a card link that takes replies, to tell you when one arrives.</li>
       <li><strong>Contacts</strong> — only to save contacts you scanned, when you ask it to. Separately, the first-run setup's "Fill from my contact card" opens Apple's contact picker, which needs no permission: Handleshare receives only the one contact you pick, copies its details into your new profile on your device, and uploads nothing.</li>
     </ul>
     <p>Each permission is requested only when the feature needs it, and the app works without any of them.</p>
 
     <h2>Purchases</h2>
-    <p>Handleshare Pro is sold through Apple's In-App Purchase. Apple handles the payment; we never see your card details. We use <a href="https://www.revenuecat.com/privacy/">RevenueCat</a> to check whether a purchase is active. RevenueCat receives an anonymous identifier for your install along with the purchase and subscription status tied to it — not your name, email, or anything from your cards. If you never buy Pro, nothing is sent.</p>
+    <p>Handleshare Pro is sold through Apple's In-App Purchase. Apple handles the payment; we never see your card details. We use <a href="https://www.revenuecat.com/privacy/">RevenueCat</a> to check whether a purchase is active. Each time the app starts, it asks RevenueCat whether a purchase is active, so RevenueCat receives an anonymous identifier for your install, whether or not you ever buy, along with the purchase and subscription status tied to it. It never receives your name, email, or anything from your cards. Team plans of up to 20 people are bought the same way. Larger teams are invoiced by us directly. If you join a team, RevenueCat's identifier for your install is shared with our server so it can give you Pro (see Teams).</p>
 
     <h2>Services your device contacts directly</h2>
     <p>Some features fetch things from the internet. These requests go from your device to the service named, never through us, and we receive nothing back:</p>
@@ -77,15 +113,15 @@
 
     <h2>What we do not collect</h2>
     <ul>
-      <li>No account, sign-in, or registration of any kind.</li>
+      <li>No account, sign-in, or registration of any kind. Joining a team asks only for a name.</li>
       <li>No analytics, usage tracking, crash reporting, or advertising SDKs.</li>
       <li>No advertising identifier, and no tracking across other companies' apps or websites.</li>
       <li>No location data.</li>
-      <li>No card content — names, numbers, photos, attachments, Wi-Fi credentials — is sent to the developer, except what you publish in a card link. Wi-Fi details are never part of a card link. Link previews, link checks and theme color imports never go through us.</li>
+      <li>No card content — names, numbers, photos, attachments, Wi-Fi credentials — is sent to the developer, except what you publish in a card link, a team's template if you run a team, and work details a team admin imports for the people they invite. Replies pass through our server only in encrypted form. Wi-Fi details are never part of a card link. Link previews, link checks and theme color imports never go through us.</li>
     </ul>
 
     <h2 id="website">This website</h2>
-    <p>The home and support pages of handleshare.com count visits with Foliàire Analytics, a tool made by the same developer as Handleshare, so we can tell which pages get read. It records the page address and title, the page you came from, how far you scrolled, how long you stayed, and which buttons or links you clicked. It sets no cookies, does no tracking across other websites, and honours Do Not Track; a random identifier in your browser's local storage lets a repeat visit count once. It never runs on card link pages or in the app, and nothing it records is sold or shared with advertisers.</p>
+    <p>The home and support pages of handleshare.com count visits with Foliàire Analytics, a tool made by the same developer as Handleshare, so we can tell which pages get read. It records the page address and title, the page you came from, how far you scrolled, how long you stayed, and which buttons or links you clicked. It sets no cookies, does no tracking across other websites, and honours Do Not Track; a random identifier in your browser's local storage lets a repeat visit count once. It never runs on card link pages, the team admin page or in the app, and nothing it records is sold or shared with advertisers.</p>
 
     <h2>Third-party links</h2>
     <p>Your card can include links to external services (for example a Venmo, PayPal, or booking page). Tapping those links opens the external site or app; what happens there is governed by that service's own privacy policy. Handleshare never accesses those accounts.</p>
