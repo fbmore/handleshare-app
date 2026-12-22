@@ -217,6 +217,7 @@
   .report fieldset{border:0;margin:0 0 16px;padding:0;display:grid;gap:2px}
   .report label{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border-radius:12px;cursor:pointer;font-size:15px}
   .report label:hover{background:var(--surface2)}
+  .report p.err{margin:0 0 14px;color:#ffd6d6;font-size:14px}
   .report input[type=radio]{accent-color:var(--glow);width:18px;height:18px;margin:0}
   .report .row{display:flex;gap:10px;justify-content:flex-end}
   .report .small{font-size:13px;color:var(--muted);margin:12px 0 0}
@@ -435,6 +436,7 @@
       <label><input type="radio" name="reason" value="illegal"> Illegal content</label>
       <label><input type="radio" name="reason" value="other"> Something else</label>
     </fieldset>
+    <p class="err" id="report-err" role="alert"></p>
     <div class="row">
       <button type="button" class="btn" id="report-cancel">Cancel</button>
       <button type="submit" class="btn primary" id="report-send">Send Report</button>
@@ -644,7 +646,7 @@
       .then(function(r){
         if(r.status === 404) return null;
         if(r.status === 429) return { slow: true };
-        if(r.status === 410) return r.json().then(function(j){
+        if(r.status === 410) return r.json().catch(function(){ return {}; }).then(function(j){
           if(j && j.error === 'removed') return { removed: true };
           if(j && j.error === 'paused') return { paused: true };
           return { expired: true, firstName: j && j.firstName };
@@ -706,6 +708,7 @@
     // live. No second check against this device's clock: one set ahead would
     // hide a card that is still available.
     var expiresAt = f.expiresAt ? new Date(f.expiresAt.value) : null;
+    if(expiresAt && isNaN(expiresAt.getTime())) expiresAt = null;
 
     var who = clean(f.senderName && f.senderName.value, 60);
     // Untrimmed, for the saved contact: Contacts should get the whole name.
@@ -713,7 +716,7 @@
     var role = clean(f.senderRole && f.senderRole.value, 90);
     var note = clean(f.message && f.message.value, 600);
     var about = aboutOf(f);
-    var vcard = (f.vcard && f.vcard.value) || '';
+    var vcard = (f.vcard && typeof f.vcard.value === 'string' && f.vcard.value) || '';
     var photo = (f.senderPhoto && f.senderPhoto.value && f.senderPhoto.value.downloadURL || '').replace('${f}', 'sender.jpg');
     var logo = (f.senderLogo && f.senderLogo.value && f.senderLogo.value.downloadURL || '').replace('${f}', 'logo.png');
     // The sender's company logo goes top-left in the page header, where the
@@ -738,6 +741,7 @@
     var links = namedLinks(f, vcard);
 
     var files = items.map(function(it, i){
+      it = it || {};
       var name = clean(names[i]) || ('file-' + (i + 1));
       var type = types[i] || 'file';
       if(['pdf','image','video','audio','file'].indexOf(type) < 0) type = 'file';
@@ -760,7 +764,7 @@
     var rows = vcard ? contactRows(vcard) : '';
     // A link that lasts while the sender is subscribed shows no end date.
     var expiry = expiresAt && !look.keep
-      ? 'Available until ' + expiresAt.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+      ? 'Available until ' + expiresAt.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })
       : '';
     // Semantic chunks rise in 90 ms apart: photo, who, what they said, how to
     // reach them, then the links and files under the card.
@@ -955,12 +959,18 @@
   // to KEEP_MAX_BYTES stay in memory afterwards.
   var IN_MEMORY_MAX = 150 * 1024 * 1024;
   var KEEP_MAX_BYTES = 25 * 1024 * 1024;
+  // And all of them together: a card with many PDFs kept each one and could
+  // still run an iPhone out of memory. Past this they're fetched again.
+  var KEEP_TOTAL_BYTES = 60 * 1024 * 1024, keptBytes = 0;
   function fetchBlob(file, keep){
     if(file.blob) return Promise.resolve(file.blob);
     if(file.loading) return file.loading;
     var p = fetch(WORKER + '/asset?url=' + encodeURIComponent(file.url))
       .then(function(r){ if(!r.ok) throw new Error('relay ' + r.status); return r.blob(); })
-      .then(function(blob){ if(keep && blob.size <= KEEP_MAX_BYTES) file.blob = blob; return blob; });
+      .then(function(blob){
+        if(keep && blob.size <= KEEP_MAX_BYTES && keptBytes + blob.size <= KEEP_TOTAL_BYTES){ file.blob = blob; keptBytes += blob.size; }
+        return blob;
+      });
     if(keep){
       file.loading = p;
       p.then(function(){ file.loading = null; }, function(){ file.loading = null; });
@@ -991,6 +1001,15 @@
   // button and arrow keys / swipes all work; focus returns to the tile.
 
   var VIEWABLE = ['pdf', 'image', 'video'];
+
+  // iPhone Safari draws nothing on a canvas over 16.7 million pixels, and can
+  // reload the page: a tall one-page PDF (a portfolio exported as one long
+  // page) came out blank. Scale to fit instead.
+  var MAX_CANVAS_PIXELS = 16000000;
+  function fitScale(base, scale){
+    return Math.min(scale, Math.sqrt(MAX_CANVAS_PIXELS / (base.width * base.height)),
+      16000 / base.width, 16000 / base.height);
+  }
 
   function typeFromExt(ext){
     if(ext === 'pdf') return 'pdf';
@@ -1190,7 +1209,7 @@
           d.getPage(parseInt(c.dataset.page, 10)).then(function(page){
             if(tok !== V.token || !c._drawn) return;
             var base = page.getViewport({ scale: 1 });
-            var vp = page.getViewport({ scale: (width / base.width) * dpr });
+            var vp = page.getViewport({ scale: fitScale(base, (width / base.width) * dpr) });
             c.width = Math.round(vp.width);
             c.height = Math.round(vp.height);
             c.style.height = Math.round(width * base.height / base.width) + 'px';
@@ -1249,12 +1268,13 @@
       .then(function(page){
         var base = page.getViewport({ scale: 1 });
         var width = Math.min(thumb.clientWidth * (window.devicePixelRatio || 1), 1200);
-        var viewport = page.getViewport({ scale: width / base.width });
+        var viewport = page.getViewport({ scale: fitScale(base, width / base.width) });
         var canvas = document.createElement('canvas');
         canvas.width = Math.round(viewport.width);
         canvas.height = Math.round(viewport.height);
         return page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise
-          .then(function(){ return new Promise(function(res){ canvas.toBlob(res, 'image/jpeg', 0.85); }); });
+          .then(function(){ return new Promise(function(res){ canvas.toBlob(res, 'image/jpeg', 0.85); }); })
+          .then(function(jpeg){ canvas.width = 0; canvas.height = 0; return jpeg; });
       })
       .then(function(jpeg){
         if(!jpeg) return;
@@ -1367,7 +1387,7 @@
       var parsed = JSON.parse((f.linksJSON && f.linksJSON.value) || '[]');
       // {links, intro, bio} when the sender added their intro or bio.
       if(parsed && !Array.isArray(parsed)) parsed = parsed.links || [];
-      if(Array.isArray(parsed)) list = parsed.slice(0, 60).map(function(l){
+      if(Array.isArray(parsed)) list = parsed.slice(0, 60).filter(function(l){ return l && typeof l === 'object'; }).map(function(l){
         var img = typeof l.i === 'number' && images[l.i];
         return { url: String(l.u || ''), name: clean(l.n, 120), domain: clean(l.d, 80),
                  image: img ? (img.downloadURL || (img.value && img.value.downloadURL) || '').replace('${f}', 'link-' + l.i + '.jpg') : '' };
@@ -1466,7 +1486,9 @@
     text = text.split('\r\n').filter(function(l){
       return !/^TEL[;:]/i.test(l) || l.slice(l.indexOf(':') + 1).replace(/\D/g, '').length >= 5;
     }).join('\r\n');
-    if(who && !/^FN[:;]/m.test(text)) text = text.replace(/^(N[:;].*)$/m, '$1\r\nFN:' + who.replace(/[\r\n]/g, ' '));
+    // After the whole N line, folded or not, and through a function: in a
+    // string, "$&" in a name is an instruction.
+    if(who && !/^FN[:;]/m.test(text)) text = text.replace(/^N[:;].*(?:\r\n[ \t].*)*$/m, function(n){ return n + '\r\nFN:' + who.replace(/[\r\n]/g, ' '); });
     var done = function(t){
       saveBlob(new Blob([t], { type: 'text/vcard;charset=utf-8' }), name + '.vcf');
       if(typeof window.hsAfterSave === 'function') window.hsAfterSave();
@@ -1517,7 +1539,9 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    // iPhone Safari asks "Do you want to download?" first: after 4 seconds, as
+    // this was, whoever took longer to answer got a failed download.
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 120000);
   }
 
   // ---- Share your details back -------------------------------------------
@@ -1605,10 +1629,11 @@
       if(ts.loading) return ts.loading;
       ts.loading = new Promise(function(res, rej){
         window.hsTurnstileReady = function(){ res(window.turnstile); };
+        setTimeout(function(){ rej(new Error('turnstile')); }, 30000);
         var s = document.createElement('script');
         s.src = TURNSTILE_JS;
         s.async = true;
-        s.onerror = function(){ ts.loading = null; rej(new Error('turnstile')); };
+        s.onerror = function(){ rej(new Error('turnstile')); };
         document.head.appendChild(s);
       }).then(function(t){
         // Invisible unless Cloudflare needs the visitor to tick a box.
@@ -1620,18 +1645,22 @@
         });
         return t;
       });
+      // Any failure starts over on the next try; a kept one failed every Send
+      // until a reload.
+      ts.loading.catch(function(){ ts.loading = null; });
       return ts.loading;
     }
     function turnstileToken(){
       return loadTurnstile().catch(function(){ throw { code: 'ts' }; }).then(function(t){
         return new Promise(function(res, rej){
-          ts.pending = { res: res, rej: rej };
+          var mine = ts.pending = { res: res, rej: rej };
           try {
             if(ts.used) t.reset(ts.id);
             ts.used = true;
             t.execute(ts.id);
           } catch(e){ ts.pending = null; rej({ code: 'ts' }); }
-          setTimeout(function(){ if(ts.pending){ ts.pending = null; rej({ code: 'ts' }); } }, 90000);
+          // Only its own attempt: an earlier one's timer used to end a later try.
+          setTimeout(function(){ if(ts.pending === mine){ ts.pending = null; rej({ code: 'ts' }); } }, 90000);
         });
       });
     }
@@ -1795,9 +1824,14 @@
           var body = JSON.stringify({ envelopes: envelopes, turnstile: token });
           if(body.length > REPLY_MAX_BODY) throw { code: 'large' };
           send.textContent = 'Sending…';
-          return fetch(WORKER + '/reply/' + encodeURIComponent(recordName), {
-            method: 'POST', headers: { 'content-type': 'application/json' }, body: body, cache: 'no-store'
-          });
+          // The sheet can't be closed mid-send, so a connection that hangs must
+          // end: what they typed stays, and Send works again.
+          var stop = window.AbortController ? new AbortController() : null;
+          var timer = stop && setTimeout(function(){ stop.abort(); }, 120000);
+          var opts = { method: 'POST', headers: { 'content-type': 'application/json' }, body: body, cache: 'no-store' };
+          if(stop) opts.signal = stop.signal;
+          return fetch(WORKER + '/reply/' + encodeURIComponent(recordName), opts)
+            .then(function(r){ clearTimeout(timer); return r; }, function(e){ clearTimeout(timer); throw e; });
         });
       }).then(function(r){
         if(r.ok){ showDone(); return; }
@@ -1917,8 +1951,9 @@
     if(!open || !dlg || !recordName || typeof dlg.showModal !== 'function') return;
     var form = document.getElementById('report-form');
     var send = document.getElementById('report-send');
+    var errEl = document.getElementById('report-err');
     open.hidden = false;
-    open.addEventListener('click', function(){ dlg.showModal(); });
+    open.addEventListener('click', function(){ errEl.textContent = ''; dlg.showModal(); });
     document.getElementById('report-cancel').addEventListener('click', function(){ dlg.close(); });
     form.addEventListener('submit', function(e){
       e.preventDefault();
@@ -1926,13 +1961,23 @@
       if(!picked) return;
       send.disabled = true;
       send.textContent = 'Sending…';
+      errEl.textContent = '';
+      // Any answer from the worker means it arrived (it says nothing more, on
+      // purpose). No answer at all means it didn't: say so and keep the choice.
+      // A hung connection ends too, instead of "Sending…" for good.
+      var stop = window.AbortController ? new AbortController() : null;
+      if(stop) setTimeout(function(){ stop.abort(); }, 30000);
       fetch(WORKER + '/report/' + encodeURIComponent(recordName), {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ reason: picked.value })
-      }).catch(function(){}).then(function(){
+        body: JSON.stringify({ reason: picked.value }), signal: stop ? stop.signal : undefined
+      }).then(function(){
         dlg.close();
         open.textContent = 'Reported. Thank you.';
         open.disabled = true;
+      }, function(){
+        send.disabled = false;
+        send.textContent = 'Send Report';
+        errEl.textContent = 'Couldn’t send the report. Check your connection and try again.';
       });
     });
   })();
