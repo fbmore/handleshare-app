@@ -6,7 +6,7 @@
 <title>Handleshare — Privacy Policy</title>
 <link rel="canonical" href="https://handleshare.com/privacy.html">
 <meta name="apple-itunes-app" content="app-id=581295018">
-<meta name="description" content="Handleshare's privacy policy: no accounts, no tracking, no analytics in the app. Your cards and the people you meet stay on your device and in your own private iCloud; replies to your card links are encrypted so only you can read them.">
+<meta name="description" content="Handleshare's privacy policy: no accounts, no tracking, no advertising. Your cards and the people you meet stay on your device and in your own private iCloud; replies to your card links are encrypted so only you can read them.">
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="page.css">
@@ -18,12 +18,12 @@
   <main id="main">
     <p class="kicker">Handleshare</p>
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: 9 December 2026</p>
+    <p class="updated">Last updated: 23 December 2026</p>
 
     <p>Handleshare is a digital business card app, with as many profiles as you need, that you fill in yourself and share on your own terms. Everything you put in the app stays on your device and, if you use iCloud, in your own private iCloud account, which we can't read. The exceptions are a card link you choose to create, replies people send you through one, and Teams, all described below.</p>
 
     <div class="card accent">
-      <p><strong>In short</strong> — No accounts. No tracking. No analytics in the app. No advertising. Your cards and the people you meet never sit on a server of ours, and replies to your links are encrypted so that only you can read them. Your card is shared only when you choose to share it, and a card link publishes only what you pick, until it expires.</p>
+      <p><strong>In short</strong> — No accounts. No tracking. No advertising. The app's one usage note is how often it showed the Pro plans. Your cards and the people you meet never sit on a server of ours, and replies to your links are encrypted so that only you can read them. Your card is shared only when you choose to share it, and a card link publishes only what you pick, until it expires.</p>
     </div>
 
     <h2>What you put into Handleshare</h2>
@@ -58,7 +58,20 @@
     </ul>
 
     <h2 id="people">People</h2>
-    <p>People is the list of everyone you meet: cards you scan, contacts you add, and replies you receive. Like your cards, it is stored on your device and in your own private iCloud. Notes, tags and follow-up status stay with it. Nothing in People is sent to us. A spreadsheet or contacts file you export goes only where you send it.</p>
+    <p>People is the list of everyone you meet: cards you scan, contacts you add, and replies you receive. Like your cards, it is stored on your device and in your own private iCloud. Notes, tags, follow-up status, deal details and each person's history (dated notes, and what changed and when) stay with it. Nothing in People is sent to us, with two exceptions that you switch on yourself: a team's shared contacts, which reach us only encrypted (see <a href="#teams">Teams</a>), and <a href="#claude">Claude</a>, which reads them through our server without us keeping them. A spreadsheet or contacts file you export goes only where you send it.</p>
+    <p><strong>Importing from LinkedIn.</strong> You can add your connections from the export file LinkedIn gives you. The file is read on your iPhone and isn't uploaded anywhere; Handleshare never signs in to LinkedIn or contacts it for this.</p>
+
+    <h2 id="claude">Connecting Claude (Pro)</h2>
+    <p>You can connect Claude, the AI assistant made by Anthropic, so you can ask it about your cards and the people you've met. It's off until you connect it, and you can disconnect it at any time in Plan &amp; Settings.</p>
+    <ul>
+      <li><strong>What Claude can read.</strong> Your cards, People (contact details, notes, tags, deal details and history) and your recent scans. When Claude asks, our server on Cloudflare reads them from your private iCloud, using the Apple sign-in you gave it for this, and passes the answer to Claude. They are held in memory for about a minute to answer the next question faster, and never stored on our server.</li>
+      <li><strong>What Claude can change.</strong> Nothing, unless you turn on Allow Changes. Then it can ask to add a person, fix details, add notes and tags, or merge duplicates. Each request waits in your private iCloud until Handleshare on your iPhone applies it, and is then deleted.</li>
+      <li><strong>What our server keeps.</strong> For each connection: your iCloud web session (encrypted), a random iCloud identifier for your account with this app, the anonymous purchase identifier RevenueCat uses, the name Claude gave itself, whether changes are allowed, when it was made and last used, and one-way hashes of its access keys. Disconnecting erases the iCloud session and turns off the keys; the rest of that record stays, so that an old key can't be used again.</li>
+      <li><strong>What Anthropic does with it.</strong> What Claude reads becomes part of your conversation with Claude, under <a href="https://www.anthropic.com/legal/privacy">Anthropic's privacy policy</a> and your settings there.</li>
+    </ul>
+
+    <h2 id="crm">Connecting a CRM (Pro)</h2>
+    <p>If your CRM supports it, you can connect it by scanning a code it shows you, and choose whether it gets the people from one card or all of them. From then on, people you add or edit are sent from your iPhone straight to that CRM: contact details, notes, tags, deal details, how you met, which card you met them on, and photos of their business card. People already there are sent only if you ask. None of it passes through us. The connection's key is kept in your iPhone's Keychain, and disconnecting stops the sending. What was already sent stays with the CRM, under its own privacy policy.</p>
 
     <h2 id="logo">Your logo</h2>
     <p>A logo you add to a theme is stored with the theme on your device and in your private iCloud. It shows on your card, in your email signature, and on card links you create, where it is uploaded with the rest of the card.</p>
@@ -102,6 +115,8 @@
     <h2>Purchases</h2>
     <p>Handleshare Pro is sold through Apple's In-App Purchase. Apple handles the payment; we never see your card details. We use <a href="https://www.revenuecat.com/privacy/">RevenueCat</a> to check whether a purchase is active. Each time the app starts, it asks RevenueCat whether a purchase is active, so RevenueCat receives an anonymous identifier for your install, whether or not you ever buy, along with the purchase and subscription status tied to it. It never receives your name, email, or anything from your cards. Team plans of up to 20 people are bought the same way. Larger teams are set up by us under a separate agreement. If you join a team, RevenueCat's identifier for your install is shared with our server so it can give you Pro (see Teams).</p>
 
+    <p id="plans-screen"><strong>When you see the Pro plans.</strong> The app counts how many times it showed you the screen with the Pro plans, and notes the date and place of the first and latest time (for example, "settings" or "profile limit") and the date you finished the first-run setup. It keeps this on your device and sends a copy to RevenueCat, attached to the same anonymous identifier, so we can tell whether people ever see the plans. It says nothing about you, your cards, your links or the people you meet, and it isn't used for advertising or tracking.</p>
+
     <h2>Services your device contacts directly</h2>
     <p>Some features fetch things from the internet. These requests go from your device to the service named, never through us, and we receive nothing back:</p>
     <ul>
@@ -115,11 +130,11 @@
 
     <h2>What we do not collect</h2>
     <ul>
-      <li>No account, sign-in, or registration of any kind. Joining a team asks only for a name.</li>
-      <li>No analytics, usage tracking, crash reporting, or advertising SDKs.</li>
+      <li>No account or registration to use the app. Joining a team asks only for a name. Connecting Claude asks you to sign in with Apple, on Apple's page, so it can read your iCloud (see <a href="#claude">Connecting Claude</a>).</li>
+      <li>No crash reporting or advertising SDKs, and no record of what you do in the app, apart from how often it showed the Pro plans (see <a href="#plans-screen">Purchases</a>).</li>
       <li>No advertising identifier, and no tracking across other companies' apps or websites.</li>
       <li>No location data.</li>
-      <li>No card content — names, numbers, photos, attachments, Wi-Fi credentials — is sent to the developer, except what you publish in a card link, a team's template if you run a team, and work details a team admin imports for the people they invite. Replies pass through our server only in encrypted form. Wi-Fi details are never part of a card link. Link previews, link checks and theme color imports never go through us.</li>
+      <li>No card content — names, numbers, photos, attachments, Wi-Fi credentials — is sent to the developer, except what you publish in a card link, a team's template if you run a team, work details a team admin imports for the people they invite, and what Claude reads if you connect it, which passes through our server without being stored. Replies pass through our server only in encrypted form. Wi-Fi details are never part of a card link. Link previews, link checks and theme color imports never go through us.</li>
     </ul>
 
     <h2 id="website">This website</h2>
