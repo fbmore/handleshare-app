@@ -156,7 +156,6 @@ export function startBackground(canvas, { style, speed, colors, still }) {
   addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', kick);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; canvas.classList.remove('on'); });
-  canvas.addEventListener('webglcontextrestored', () => { lost = false; });
 
   return {
     pause(v) { paused = !!v; if (!paused) kick(); }

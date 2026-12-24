@@ -717,7 +717,7 @@
     var note = clean(f.message && f.message.value, 600);
     var about = aboutOf(f);
     var vcard = (f.vcard && typeof f.vcard.value === 'string' && f.vcard.value) || '';
-    var photo = (f.senderPhoto && f.senderPhoto.value && f.senderPhoto.value.downloadURL || '').replace('${f}', 'sender.jpg');
+    var photo = photoOf(f);
     var logo = (f.senderLogo && f.senderLogo.value && f.senderLogo.value.downloadURL || '').replace('${f}', 'logo.png');
     // The sender's company logo goes top-left in the page header, where the
     // Handleshare logo used to sit; the Handleshare mark is centred.
@@ -748,16 +748,19 @@
       // The app labels only pdf/image; videos and audio arrive as "file".
       if(type === 'file') type = typeFromExt(extOf(name).toLowerCase());
       return {
+        at: i,
         name: name,
         type: type,
         size: (it && it.size) || (it && it.value && it.value.size) || 0,
-        url: (it.downloadURL || (it.value && it.value.downloadURL) || '').replace('${f}', encodeURIComponent(name))
+        url: urlOf(it, name)
       };
     }).filter(function(x){ return x.url; });
 
+    live = { at: Date.now(), files: files, photo: photo, asking: null };
+
     document.title = (who ? who + '’s card' : 'A card shared with you') + ' — Handleshare';
 
-    var initials = (who || '?').split(/\s+/).slice(0, 2).map(function(w){ return w.charAt(0); }).join('').toUpperCase();
+    var initials = (who || '?').split(/\s+/).slice(0, 2).map(function(w){ return Array.from(w)[0] || ''; }).join('').toUpperCase();
     // The app's card: photo, name, role. Where the app shows its QR code, the
     // page shows what the QR code would have given: phone, email, address,
     // and a button to save them. The expiry is the caption under it.
@@ -844,7 +847,7 @@
 
     var addcontact = document.getElementById('addcontact');
     if(addcontact) addcontact.addEventListener('click', function(){
-      saveContact(fullName, vcard, photo, addcontact);
+      saveContact(fullName, vcard, live.photo, addcontact);
     });
 
     content.addEventListener('click', function(ev){
@@ -909,23 +912,68 @@
     }).catch(function(){ canvas.remove(); });
   }
 
+  // iCloud's file addresses stop working after a while, but a phone keeps a
+  // tab for days: coming back to the card, every download failed. Ask for the
+  // card again (not a view: only /hit counts) and take the new addresses.
+  var LIVE_FOR = 20 * 60 * 1000;
+  var live = null; // { at, files, photo, asking }
+  function photoOf(f){
+    return (f.senderPhoto && f.senderPhoto.value && f.senderPhoto.value.downloadURL || '').replace('${f}', 'sender.jpg');
+  }
+  function urlOf(it, name){
+    it = it || {};
+    return (it.downloadURL || (it.value && it.value.downloadURL) || '').replace('${f}', encodeURIComponent(name));
+  }
+  function refreshAddresses(){
+    if(!live) return Promise.resolve();
+    if(live.asking) return live.asking;
+    var done = function(){ live.asking = null; };
+    live.asking = fetch(WORKER + '/card/' + encodeURIComponent(recordName), { cache: 'no-store' })
+      .then(function(r){ if(!r.ok) throw new Error('card ' + r.status); return r.json(); })
+      .then(function(rec){
+        var f = rec.fields || {}, items = (f.items && f.items.value) || [], names = (f.itemNames && f.itemNames.value) || [];
+        live.files.forEach(function(file){
+          // Only the same file: the sender may have changed the card since.
+          if((clean(names[file.at]) || ('file-' + (file.at + 1))) !== file.name) return;
+          var it = items[file.at] || {};
+          if(((it.size || (it.value && it.value.size)) || 0) !== file.size) return;
+          file.url = urlOf(it, file.name) || file.url;
+        });
+        live.photo = photoOf(f) || live.photo;
+        live.at = Date.now();
+      });
+    live.asking.then(done, done);
+    return live.asking;
+  }
+  function refreshIfOld(){
+    if(live && !document.hidden && Date.now() - live.at > LIVE_FOR) refreshAddresses().catch(function(){});
+  }
+  document.addEventListener('visibilitychange', refreshIfOld);
+  window.addEventListener('pageshow', refreshIfOld);
+
+  // Opens a file straight from iCloud. True only when a window opened: with
+  // 'noopener' window.open never says, so the link back is cut here instead.
+  function openDirect(file){
+    var w = null;
+    try { w = window.open(file.url, '_blank'); } catch(e){}
+    if(!w) return false;
+    try { w.opener = null; } catch(e){}
+    return true;
+  }
+
   // iCloud's asset CDN sends no CORS header, so a cross-origin fetch needs the
   // worker relay. A direct navigation is the fallback when even that fails.
   // Resolves true when the file was saved or opened, false when it wasn't.
   function download(file, btn){
     // After a failed attempt the button opens the file straight from iCloud.
     // This tap is a fresh gesture, so no pop-up blocker stops it.
-    if(btn && btn.dataset.direct){
-      window.open(file.url, '_blank', 'noopener');
-      return Promise.resolve(true);
-    }
+    // "Download all" gets here too, without one: a blocked file is a failure.
+    if(btn && btn.dataset.direct) return Promise.resolve(openDirect(file));
     // A big file (a long video) isn't pulled into this tab's memory: on an
     // iPhone that can crash the page. It opens straight from iCloud instead,
     // still inside the tap, so no pop-up blocker stops it.
     if(file.size > IN_MEMORY_MAX){
-      var big = null;
-      try { big = window.open(file.url, '_blank'); } catch(e){}
-      if(big){ try { big.opener = null; } catch(e){} return Promise.resolve(true); }
+      if(openDirect(file)) return Promise.resolve(true);
       // Blocked (Download all, after an earlier file): its button opens it.
       if(btn){ btn.textContent = 'Open file'; btn.dataset.direct = '1'; }
       return Promise.resolve(false);
@@ -936,15 +984,13 @@
       .then(function(blob){ saveBlob(blob, file.name); return true; })
       .catch(function(){
         // Opened after a network wait, a new window is usually blocked as a
-        // pop-up. Without 'noopener' window.open says whether it opened, so a
-        // blocked one is reported instead of looking like a download.
-        var w = null;
-        try { w = window.open(file.url, '_blank'); } catch(e){}
-        if(w){ try { w.opener = null; } catch(e){} return true; }
-        return false;
+        // pop-up; then the button offers the file instead.
+        return openDirect(file);
       })
       .then(function(ok){
-        if(btn){
+        // The viewer has one button for every file: if it has moved on to
+        // another, this result isn't about the file it shows now.
+        if(btn && (!btn._file || btn._file === file)){
           btn.disabled = false;
           if(ok) btn.textContent = original;
           else { btn.textContent = 'Open file'; btn.dataset.direct = '1'; }
@@ -965,8 +1011,12 @@
   function fetchBlob(file, keep){
     if(file.blob) return Promise.resolve(file.blob);
     if(file.loading) return file.loading;
-    var p = fetch(WORKER + '/asset?url=' + encodeURIComponent(file.url))
-      .then(function(r){ if(!r.ok) throw new Error('relay ' + r.status); return r.blob(); })
+    var relay = function(){
+      return fetch(WORKER + '/asset?url=' + encodeURIComponent(file.url))
+        .then(function(r){ if(!r.ok) throw new Error('relay ' + r.status); return r.blob(); });
+    };
+    // A second try, with a new address if the old one had stopped working.
+    var p = relay().catch(function(){ return refreshAddresses().then(relay); })
       .then(function(blob){
         if(keep && blob.size <= KEEP_MAX_BYTES && keptBytes + blob.size <= KEEP_TOTAL_BYTES){ file.blob = blob; keptBytes += blob.size; }
         return blob;
@@ -991,6 +1041,9 @@
         lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
         return lib;
       });
+      // One dropped connection used to leave every PDF unopenable until a
+      // reload: the next PDF asks again.
+      pdfjsLoad.catch(function(){ pdfjsLoad = null; });
     }
     return pdfjsLoad;
   }
@@ -1158,6 +1211,8 @@
     V.el.querySelector('.lb-title').textContent = file.name;
     var dl = V.el.querySelector('[data-lb="dl"]');
     delete dl.dataset.direct;
+    dl._file = file;
+    dl.disabled = false;
     dl.textContent = 'Download';
     var stage = V.el.querySelector('.lb-stage');
     var nav = n > 1
@@ -1328,7 +1383,7 @@
       } else if(name === 'URL'){
         out.urls.push({ url: unesc(raw), group: group });
       } else if(name === 'ADR'){
-        var parts = raw.split(';').slice(2).map(unesc).filter(Boolean);
+        var parts = raw.replace(/\\;/g, '\u0001').split(';').map(function(x){ return x.replace(/\u0001/g, ';'); }).slice(2).map(unesc).filter(Boolean);
         if(parts.length) out.adr = parts.join(', ');
       }
     });
@@ -1433,6 +1488,14 @@
       '<span class="ln-txt"><span>' + esc(l.name) + '</span>' + sub + '</span></a></li>';
   }
 
+  // An extension is dialled after a pause; run into the number it called
+  // someone else.
+  function dialable(p){
+    var m = /^(.*?\d.*?)\s*(?:;ext=|extension|ext\.?|x|#|,+)\s*(\d{1,8})\s*$/i.exec(p);
+    var digits = function(s){ return s.replace(/[^\d+]/g, ''); };
+    return m && digits(m[1]).length >= 5 ? digits(m[1]) + ',' + m[2] : digits(p);
+  }
+
   function prettyPhone(p){
     var d = p.replace(/\D/g, '');
     if(/^\+?1/.test(p) && d.length === 11) return '+1 (' + d.slice(1, 4) + ') ' + d.slice(4, 7) + '-' + d.slice(7);
@@ -1445,6 +1508,8 @@
   // classic way to make a link look like it goes somewhere it doesn't.
   var RISKY_FILE = /\.(apk|aab|xapk|exe|msi|scr|bat|cmd|pif|vbs|jar|ps1|sh|dmg|pkg|app|ipa|deb|rpm|appimage)$/i;
   function safeURL(u){
+    // "example.com:8080/x" is a host and a port, not a scheme.
+    if(/^[a-z0-9-]+(\.[a-z0-9-]+)+:\d+(?:[\/?#]|$)/i.test(u)) u = 'https://' + u;
     var withScheme = /^[a-z][a-z0-9+.-]*:/i.test(u) ? u : 'https://' + u;
     try {
       var parsed = new URL(withScheme);
@@ -1466,7 +1531,7 @@
   function contactRows(vcard){
     var c = parseVCard(vcard);
     var rows = '';
-    c.tels.forEach(function(t){ rows += row('phone', 'Phone', prettyPhone(t), 'tel:' + t.replace(/[^\d+]/g, ''), false); });
+    c.tels.forEach(function(t){ rows += row('phone', 'Phone', prettyPhone(t), 'tel:' + dialable(t), false); });
     c.emails.forEach(function(e){ rows += row('mail', 'Email', e, 'mailto:' + e, false); });
     if(c.adr) rows += row('pin', 'Address', c.adr, 'https://maps.apple.com/?q=' + encodeURIComponent(c.adr), true);
     return rows;
@@ -1550,7 +1615,9 @@
   // chosen is encrypted here, once per reply key (reply-crypto.js, format
   // hsr1), and only ciphertext is posted. Turnstile stands in for an account.
 
-  var REPLY_MAX_FILE = 3 * 1024 * 1024;
+  // Base64 twice (in the details, then the envelope) and once per key: at 3 MB
+  // a team card's two copies passed REPLY_MAX_BODY and were refused.
+  var REPLY_MAX_FILE = 2.75 * 1024 * 1024;
   var REPLY_MAX_BODY = 10 * 1024 * 1024;
   var TURNSTILE_JS = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=hsTurnstileReady';
 
@@ -1729,7 +1796,7 @@
     });
 
     // At most 2000 px on the long side, JPEG 0.85; smaller steps only if
-    // that still comes out over 3 MB.
+    // that still comes out over REPLY_MAX_FILE.
     function downscale(file){
       return new Promise(function(res, rej){
         var url = URL.createObjectURL(file), img = new Image();
@@ -1799,11 +1866,19 @@
       if(s === 402) return who + ' can’t receive more replies right now.';
       if(s === 429) return 'Too many tries. Wait a few minutes, then try again.';
       if(s === 403 || code === 'ts') return 'We couldn’t check that you’re a person. Try again.';
-      if(s === 410) return 'This card isn’t available anymore.';
+      if(s === 410 || s === 404) return 'This card isn’t available anymore.';
       if(s === 409) return who + ' isn’t taking replies on this card anymore.';
       if(s === 413 || code === 'large') return 'That’s too large to send. Try a smaller photo.';
       if(s === 503) return 'Sending from the web isn’t available right now. Try the Handleshare app.';
       return 'Couldn’t send. Check your connection and try again.';
+    }
+
+    // What was collected is what goes: text typed after Send (a slow check can
+    // take a minute) was thrown away with the draft once it had gone.
+    function lock(on){
+      DRAFT_FIELDS.forEach(function(id){ $(id).readOnly = on; });
+      fileInput.disabled = on;
+      tabs.forEach(function(t){ t.disabled = on; });
     }
 
     form.addEventListener('submit', function(ev){
@@ -1814,6 +1889,7 @@
       if(!plain) return;
       plain.sentAt = Date.now();
       sending = true;
+      lock(true);
       send.disabled = true;
       send.textContent = 'Encrypting…';
       Promise.all([loadCrypto(), turnstileToken()]).then(function(r){
@@ -1840,6 +1916,7 @@
         setError(messageFor(err));
       }).then(function(){
         sending = false;
+        lock(false);
         send.disabled = false;
         send.textContent = 'Send';
       });
